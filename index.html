@@ -5390,6 +5390,9 @@
                         <select id="bonusYearSelect" onchange="loadBonusConfig()"></select>
                     </div>
                 </div>
+                <button class="btn btn-secondary" id="bonusCopyBtn" style="padding:8px 12px; white-space:nowrap;" onclick="openBonusCopyModal()" title="Copy settings from another month">
+                    <i class="fas fa-copy"></i> Copy
+                </button>
             </div>
 
             <div data-stab="Targets" data-fill class="form-section">
@@ -5557,6 +5560,37 @@
             </button>
         </div>
 
+        <div id="bonusCopyModalOverlay" class="modal-overlay" onclick="if (event.target.id === 'bonusCopyModalOverlay') closeBonusCopyModal()">
+            <div class="modal-box">
+                <div class="modal-header">
+                    <div class="section-title" style="margin-bottom:0;">
+                        <i class="fas fa-copy"></i>
+                        Copy bonus settings
+                    </div>
+                    <button class="modal-close" onclick="closeBonusCopyModal()"><i class="fas fa-times"></i></button>
+                </div>
+                <p id="bonusCopySubtitle" style="color:#666; font-size:13px; margin-bottom:12px;"></p>
+                <div class="form-group">
+                    <label>Copy from</label>
+                    <select id="bonusCopySource"></select>
+                </div>
+                <div class="form-group">
+                    <label>What to copy</label>
+                    <div style="display:flex; flex-direction:column; gap:6px;">
+                        <label class="module-check"><input type="checkbox" id="bonusCopyTargets" checked> Targets</label>
+                        <label class="module-check"><input type="checkbox" id="bonusCopyDistribution" checked> Distribution</label>
+                        <label class="module-check"><input type="checkbox" id="bonusCopyIndexMode" checked> Index &amp; Mode</label>
+                        <label class="module-check"><input type="checkbox" id="bonusCopyTiers" checked> Bonus tiers</label>
+                        <label class="module-check"><input type="checkbox" id="bonusCopyBbg" checked> BBG tiers</label>
+                    </div>
+                </div>
+                <p style="font-size:12px; color:#999; margin-bottom:12px;">The settings are filled in for the month you are on. Nothing is saved until you press Save.</p>
+                <button class="btn" style="width:100%; justify-content:center;" onclick="applyBonusCopy()">
+                    <i class="fas fa-copy"></i> Copy
+                </button>
+            </div>
+        </div>
+
         <!-- SUB-TAB SWAP HISTORY -->
         <div id="swapHistory" class="content">
             <div class="form-section">
@@ -5615,7 +5649,7 @@
             <div id="auditLogList" data-fill></div>
         </div>
 
-        <div class="app-version">GEDK v-0.91</div>
+        <div class="app-version">GEDK v-0.92</div>
     </div>
 
 
@@ -14463,9 +14497,13 @@
             return `${y}-${m}`;
         }
 
-        function loadBonusConfig() {
+        // v-0.92: an optional config can be passed in (copied from another month);
+        // the form is filled with it but nothing is saved until Save is pressed.
+        function loadBonusConfig(overrideCfg) {
             const periodKey = getBonusPeriodKey();
-            const cfg = state.bonusConfigs.find(c => c.periodKey === periodKey);
+            const cfg = (overrideCfg && typeof overrideCfg === 'object' && !(overrideCfg instanceof Event))
+                ? overrideCfg
+                : state.bonusConfigs.find(c => c.periodKey === periodKey);
 
             const targets = (cfg && cfg.targets) || {};
             const container = document.getElementById('bonusTargetsList');
@@ -14863,6 +14901,72 @@
 
             logAction('Bonus settings saved', `Period ${periodKey}, mode ${mode}, ${currentBonusTiers.length} tier(s)`);
             alert('Bonus settings saved for ' + periodKey + '.');
+        }
+
+        // ===== COPY BONUS SETTINGS (v-0.92) =====
+        function bonusPeriodLabel(periodKey) {
+            const [y, m] = periodKey.split('-').map(Number);
+            return new Date(y, m - 1, 1).toLocaleDateString('en-US', { month: 'long', year: 'numeric' });
+        }
+
+        function openBonusCopyModal() {
+            const periodKey = getBonusPeriodKey();
+            const sources = state.bonusConfigs
+                .filter(c => c.periodKey && c.periodKey !== periodKey)
+                .sort((a, b) => b.periodKey.localeCompare(a.periodKey));
+            if (sources.length === 0) {
+                alert('There are no other months with bonus settings to copy from.');
+                return;
+            }
+            // Default: the closest month before the one on screen.
+            const preferred = sources.find(c => c.periodKey < periodKey) || sources[0];
+            document.getElementById('bonusCopySource').innerHTML = sources.map(c =>
+                `<option value="${c.periodKey}" ${c.periodKey === preferred.periodKey ? 'selected' : ''}>${bonusPeriodLabel(c.periodKey)}</option>`
+            ).join('');
+            const hasOwn = state.bonusConfigs.some(c => c.periodKey === periodKey);
+            document.getElementById('bonusCopySubtitle').textContent = `Into ${bonusPeriodLabel(periodKey)}` +
+                (hasOwn ? ' — this month already has settings; the parts you tick will be replaced.' : '.');
+            document.getElementById('bonusCopyModalOverlay').classList.add('active');
+        }
+
+        function closeBonusCopyModal() {
+            document.getElementById('bonusCopyModalOverlay').classList.remove('active');
+        }
+
+        function applyBonusCopy() {
+            const periodKey = getBonusPeriodKey();
+            const sourceKey = document.getElementById('bonusCopySource').value;
+            const src = state.bonusConfigs.find(c => c.periodKey === sourceKey);
+            if (!src) return;
+            const pick = id => document.getElementById(id).checked;
+            const parts = {
+                targets: pick('bonusCopyTargets'),
+                distribution: pick('bonusCopyDistribution'),
+                indexMode: pick('bonusCopyIndexMode'),
+                tiers: pick('bonusCopyTiers'),
+                bbg: pick('bonusCopyBbg')
+            };
+            if (!Object.values(parts).some(Boolean)) {
+                alert('Tick at least one part to copy.');
+                return;
+            }
+
+            // Start from what this month has now and replace only the ticked parts.
+            const own = state.bonusConfigs.find(c => c.periodKey === periodKey) || {};
+            const clone = v => v === undefined ? undefined : JSON.parse(JSON.stringify(v));
+            const merged = { ...own, periodKey };
+            if (parts.targets) merged.targets = clone(src.targets) || {};
+            if (parts.distribution) merged.txDistribution = clone(src.txDistribution);
+            if (parts.indexMode) {
+                merged.indexWeights = clone(src.indexWeights);
+                merged.mode = src.mode;
+            }
+            if (parts.tiers) merged.tiers = clone(src.tiers) || [];
+            if (parts.bbg) merged.bbgTiers = clone(src.bbgTiers) || [];
+
+            closeBonusCopyModal();
+            loadBonusConfig(merged);
+            alert(`Settings from ${bonusPeriodLabel(sourceKey)} are filled in. Check them and press "Save bonus settings for this month" to keep them.`);
         }
 
         // ===== MANAGEMENT — WP RESULTS =====
