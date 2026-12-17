@@ -3726,6 +3726,46 @@
         }
         #myrota .home-col > .section-title > i:first-child,
         #myrota .home-col .section-title i { color: var(--c-pri); }
+
+        /* ===== v-0.94 additions ===== */
+        /* Edit Rotas: Off / Holidays rows */
+        .sg-off-label { background: #f1f5f9; color: #475569; gap: 6px; border-top: 2px solid #e2e8f0; }
+        .sg-off-label i { color: #64748b; }
+        .sg-off-cell { background: #f8fafc; border-top: 2px solid #e2e8f0; display: flex; flex-wrap: wrap; align-content: flex-start; gap: 4px; min-height: 40px; }
+        .sg-off-chip { display: inline-flex; align-items: center; gap: 4px; font-size: 11px; line-height: 1.2; padding: 3px 7px; border-radius: 10px; background: #e2e8f0; color: #334155; white-space: nowrap; }
+        .sg-off-chip.hol { background: #fff7ed; color: #c2410c; }
+        .sg-off-chip i { font-size: 9px; }
+        .sg-off-none { color: #cbd5e1; font-size: 12px; }
+
+        /* Automatic Coverage: compact template cards */
+        .ac-tpl-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 8px; align-content: start; }
+        .ac-tpl-grid .empty-state { grid-column: 1 / -1; }
+        .ac-tpl { background: white; border: 1px solid #e2e8f0; border-left: 3px solid #2563eb; border-radius: 10px; padding: 7px 10px; cursor: pointer; box-shadow: var(--sh-1, none); transition: box-shadow 0.15s, border-color 0.15s; }
+        .ac-tpl:hover { box-shadow: 0 4px 12px rgba(15, 23, 42, 0.08); border-color: #dbeafe; border-left-color: #2563eb; }
+        .ac-tpl-name { font-size: 13px; font-weight: 700; color: #1e293b; margin-bottom: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .ac-tpl-seg { font-size: 11.5px; color: #475569; line-height: 1.35; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .ac-tpl-hours { font-size: 11px; color: #64748b; margin-top: 2px; font-weight: 600; }
+        .ac-tpl-hours.bad { color: #dc2626; }
+
+        /* Results Validation: BBG not charged */
+        .bbg-toggle { width: 28px; height: 24px; border-radius: 8px; border: 1px solid #bbf7d0; background: #f0fdf4; color: #16a34a; cursor: pointer; font-size: 12px; }
+        .bbg-toggle.off { border-color: #fecaca; background: #fef2f2; color: #dc2626; }
+        .bbg-nc { color: #dc2626; }
+        .bbg-nc-note { color: #dc2626; font-weight: 600; }
+
+        /* Bonus Settings: Save all */
+        .bonus-save-all { position: relative; }
+        .bonus-save-all.dirty::after { content: ""; position: absolute; top: -3px; right: -3px; width: 10px; height: 10px; border-radius: 50%; background: #f59e0b; box-shadow: 0 0 0 2px white; }
+
+        /* Phones: buttons in period bars become icon-only so the month/year stay readable */
+        @media (max-width: 600px) {
+            #bonusSaveAllBtn, #bonusCopyBtn, #vmRegisterSwapBtn { font-size: 0; gap: 0; padding: 8px 11px !important; }
+            #bonusSaveAllBtn i, #bonusCopyBtn i, #vmRegisterSwapBtn i { font-size: 15px; }
+        }
+
+        /* Today's results card */
+        .td-card { border-left: 3px solid #16a34a; }
+        .rs-head i.td-dot { background: #16a34a; margin-right: 2px; }
     </style>
 </head>
 <body>
@@ -4939,7 +4979,7 @@
                         Hours worked (hourly staff)
                     </div>
                     <p style="font-size:12px; color:#999; margin-bottom:12px;">
-                        Gross hours per day and total, for members on an hourly contract, with a chart of weekday vs weekend hours.
+                        Gross hours per day and total, for members on an hourly contract.
                     </p>
                     <div class="form-group">
                         <label>Period</label>
@@ -4970,6 +5010,26 @@
                             PDF
                         </button>
                         <button class="btn btn-success" onclick="generateHoursReport('xlsx')">
+                            <i class="fas fa-file-excel"></i>
+                            Excel
+                        </button>
+                    </div>
+                </div>
+
+                <div data-stab="Staff costs" class="form-section">
+                    <div class="section-title">
+                        <i class="fas fa-scale-balanced"></i>
+                        Daily staff cost vs revenue
+                    </div>
+                    <p style="font-size:12px; color:#999; margin-bottom:12px;">
+                        For each day of the report period above: every employee on shift, their cost for that day and the revenue they generated on the same date, with the daily totals.
+                    </p>
+                    <div style="display:flex; gap:8px; flex-wrap:wrap;">
+                        <button class="btn" onclick="generateDailyStaffCostReport('pdf')">
+                            <i class="fas fa-file-pdf"></i>
+                            PDF
+                        </button>
+                        <button class="btn btn-success" onclick="generateDailyStaffCostReport('xlsx')">
                             <i class="fas fa-file-excel"></i>
                             Excel
                         </button>
@@ -5072,10 +5132,56 @@
                         <select id="vmYear" onchange="renderVacationMgmt()"></select>
                     </div>
                 </div>
+                <button class="btn btn-secondary" id="vmRegisterSwapBtn" style="padding:8px 12px; white-space:nowrap;" onclick="openRegisterSwapModal()" title="Register a swap an employee asked for in person">
+                    <i class="fas fa-plus"></i> Register swap
+                </button>
             </div>
             <div id="vmSummary" data-stab="Summary" data-fill></div>
             <div id="vmVacations" data-stab="Vacations" data-fill></div>
             <div id="vmSwaps" data-stab="Swaps" data-fill></div>
+        </div>
+
+        <!-- v-0.94: swap asked for verbally — registered by a Lead/Admin, confirmed by the employee -->
+        <div id="registerSwapModalOverlay" class="modal-overlay" onclick="if (event.target.id === 'registerSwapModalOverlay') closeRegisterSwapModal()">
+            <div class="modal-box">
+                <div class="modal-header">
+                    <div class="section-title" style="margin-bottom:0;">
+                        <i class="fas fa-right-left"></i>
+                        Register verbal swap
+                    </div>
+                    <button class="modal-close" onclick="closeRegisterSwapModal()"><i class="fas fa-times"></i></button>
+                </div>
+                <p style="font-size:12px; color:#64748b; margin-bottom:10px;">The employee who asked gets it in My Swaps and confirms it is as they requested. Only then is the swap applied.</p>
+                <div class="form-row">
+                    <div class="form-group">
+                        <label>Employee who asked</label>
+                        <select id="rsRequester" onchange="updateRegisterSwapPreview()"></select>
+                    </div>
+                    <div class="form-group">
+                        <label>Their day</label>
+                        <input type="date" id="rsRequesterDate" onchange="updateRegisterSwapPreview()">
+                    </div>
+                </div>
+                <div class="form-row">
+                    <div class="form-group">
+                        <label>Swaps with</label>
+                        <select id="rsTarget" onchange="updateRegisterSwapPreview()"></select>
+                    </div>
+                    <div class="form-group">
+                        <label>Colleague's day</label>
+                        <input type="date" id="rsTargetDate" onchange="updateRegisterSwapPreview()">
+                    </div>
+                </div>
+                <div id="rsPreview" class="ac-summary" style="margin:0 0 10px;"></div>
+                <div class="form-group">
+                    <label>Note (optional)</label>
+                    <input type="text" id="rsNote" maxlength="120" placeholder="e.g. asked at the counter on Monday">
+                </div>
+                <p class="login-error" id="rsError"></p>
+                <button class="btn" style="width:100%; justify-content:center;" onclick="saveRegisteredSwap()">
+                    <i class="fas fa-paper-plane"></i> Send for confirmation
+                </button>
+            </div>
         </div>
 
         <!-- TAB VACATION -->
@@ -5123,7 +5229,7 @@
                         <label class="module-check"><input type="checkbox" value="resultsValidation"> Results Validation</label>
                         <label class="module-check"><input type="checkbox" value="ccySettings"> CCY Settings</label>
                         <label class="module-check"><input type="checkbox" value="bonusSettings"> Bonus Settings</label>
-                        <label class="module-check"><input type="checkbox" value="swapHistory"> Vacation management</label>
+                        <label class="module-check"><input type="checkbox" value="swapHistory"> Vacations &amp; Swaps</label>
                         <label class="module-check"><input type="checkbox" value="auditLog"> Audit Log</label>
                     </div>
                 </div>
@@ -5624,6 +5730,9 @@
                 <button class="btn btn-secondary" id="bonusCopyBtn" style="padding:8px 12px; white-space:nowrap;" onclick="openBonusCopyModal()" title="Copy settings from another month">
                     <i class="fas fa-copy"></i> Copy
                 </button>
+                <button class="btn bonus-save-all" id="bonusSaveAllBtn" style="padding:8px 14px; white-space:nowrap;" onclick="saveBonusConfig()" title="Save Targets, Distribution, Index & mode, Bonus tiers and BBG tiers at once">
+                    <i class="fas fa-floppy-disk"></i> Save all
+                </button>
             </div>
 
             <div data-stab="Targets" data-fill class="form-section">
@@ -5787,7 +5896,7 @@
 
             <button class="btn" style="width:100%; justify-content:center;" onclick="saveBonusConfig()">
                 <i class="fas fa-check"></i>
-                Save bonus settings for this month
+                Save all settings for this month
             </button>
         </div>
 
@@ -5880,7 +5989,7 @@
             <div id="auditLogList" data-fill></div>
         </div>
 
-        <div class="app-version">GEDK v-0.93</div>
+        <div class="app-version">GEDK v-0.94</div>
     </div>
 
 
@@ -5900,7 +6009,7 @@
             { key: 'resultsValidation', label: 'Results Validation' },
             { key: 'ccySettings', label: 'CCY Settings' },
             { key: 'bonusSettings', label: 'Bonus Settings' },
-            { key: 'swapHistory', label: 'Vacation management' },
+            { key: 'swapHistory', label: 'Vacations & Swaps' },
             { key: 'auditLog', label: 'Audit Log' }
         ];
 
@@ -6763,7 +6872,7 @@
             { group: 'requests', label: 'Requests', icon: 'fa-paper-plane', items: [
                 { view: 'vacation', label: 'My Vacation', icon: 'fa-umbrella-beach' },
                 { view: 'swaps', label: 'My Swaps', icon: 'fa-right-left' },
-                { view: 'vacationMgmt', label: 'Vacation management', icon: 'fa-users-gear' }
+                { view: 'vacationMgmt', label: 'Vacations & Swaps', icon: 'fa-users-gear' }
             ] },
             { group: 'management', label: 'Management', icon: 'fa-briefcase', items: [
                 { view: 'locations', label: 'Locations', icon: 'fa-map-marker-alt' },
@@ -9231,7 +9340,31 @@
                 });
             });
 
+            html += renderScheduleOffRows(dates);
             grid.innerHTML = html;
+        }
+
+        // v-0.94: at the bottom of Edit Rotas, who is off and who is on holidays each day.
+        // "Off" = no shift that day in any workplace and not on holidays/leave.
+        function renderScheduleOffRows(dates) {
+            const allAssign = raw.assignments || state.assignments;
+            const team = [...state.team].sort((a, b) => (a.name || '').localeCompare(b.name || ''));
+            let offRow = '<div class="sg-cell sg-loc-label sg-off-label"><i class="fas fa-mug-hot"></i> Off</div>';
+            let holRow = '<div class="sg-cell sg-loc-label sg-off-label"><i class="fas fa-umbrella-beach"></i> Holidays</div>';
+            dates.forEach(d => {
+                const dateKey = toDateKey(d);
+                const working = new Set(allAssign.filter(a => a.dateKey === dateKey && !a.sickLeave).map(a => a.memberId));
+                const off = [], hol = [];
+                team.forEach(m => {
+                    const leave = getLongTermLeaveForDate(m.id, dateKey);
+                    if (leave) { hol.push({ m, tag: LEAVE_TYPE_LABELS[leave.type] || 'Leave' }); return; }
+                    if (isOnApprovedVacation(m.id, dateKey)) { hol.push({ m, tag: '' }); return; }
+                    if (!working.has(m.id)) off.push(m);
+                });
+                offRow += `<div class="sg-cell sg-off-cell">${off.length ? off.map(m => `<span class="sg-off-chip">${escapeHtml(m.name || '')}</span>`).join('') : '<span class="sg-off-none">—</span>'}</div>`;
+                holRow += `<div class="sg-cell sg-off-cell">${hol.length ? hol.map(x => `<span class="sg-off-chip hol" ${x.tag ? `title="${escapeHtml(x.tag)}"` : ''}>${escapeHtml(x.m.name || '')}${x.tag ? ' <i class="fas fa-notes-medical"></i>' : ''}</span>`).join('') : '<span class="sg-off-none">—</span>'}</div>`;
+            });
+            return offRow + holRow;
         }
 
         // ===== SCHEDULE DRAG & DROP (v-0.65) =====
@@ -10235,16 +10368,15 @@
             list.innerHTML = items.map(t => {
                 const segs = coverageSegments(t);
                 const h = coverageHoursLine(segs);
+                // v-0.94: compact cards in a grid
                 return `
-                <div class="team-member" style="cursor:pointer; align-items:flex-start;" onclick="openCoverageTemplateModal('${t.id}')">
-                    <div class="team-avatar"><i class="fas fa-wand-magic-sparkles"></i></div>
-                    <div class="team-info">
-                        <div class="team-name">${escapeHtml(t.name || '')}</div>
-                        ${segs.map(x => `<div class="ac-line">${coverageSegLabel(x)}</div>`).join('')}
-                        <div class="ac-line ${h.over ? 'bad' : ''}">${h.text}${h.over ? ' — over the 7h55 limit' : ''}</div>
-                    </div>
+                <div class="ac-tpl" onclick="openCoverageTemplateModal('${t.id}')">
+                    <div class="ac-tpl-name">${escapeHtml(t.name || '')}</div>
+                    ${segs.map(x => `<div class="ac-tpl-seg">${coverageSegLabel(x)}</div>`).join('')}
+                    <div class="ac-tpl-hours ${h.over ? 'bad' : ''}">${h.text}${h.over ? ' — over 7h55' : ''}</div>
                 </div>`;
             }).join('');
+            list.classList.add('ac-tpl-grid');
         }
 
         function openCoverageTemplateModal(id) {
@@ -10715,9 +10847,10 @@
             return byMember;
         }
 
-        function buildYesterdayCard(memberId) {
+        function buildYesterdayCard(memberId, offsetDays, title) {
+            // v-0.94: also used for "Today" (offsetDays = 0).
             const y = new Date();
-            y.setDate(y.getDate() - 1);
+            y.setDate(y.getDate() + (offsetDays == null ? -1 : offsetDays));
             const yKey = toDateKey(y);
             const periodKey = yKey.slice(0, 7);
             const label = y.toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'short' });
@@ -10736,14 +10869,14 @@
                 rptT = getWorkplaceTarget(periodKey, 'revenuePerTx');
             } catch (e) { console.error('yesterday targets', e); }
             const lines = state.resultLines.filter(l => l.dateKey === yKey);
-            const head = `<div class="rs-head"><i class="fas fa-calendar-day"></i> Yesterday <span>${label}</span></div>`;
+            const head = `<div class="rs-head">${title ? '<i class="live-dot td-dot"></i>' : '<i class="fas fa-calendar-day"></i>'} ${title || 'Yesterday'} <span>${label}${title ? ' · so far' : ''}</span></div>`;
 
             if (memberId) {
                 // One person: metrics as rows, actual / target / %.
                 const mine = lines.filter(l => l.memberId === memberId);
                 const txT = txTargets ? (txTargets[memberId] || null) : null;
                 if (mine.length === 0 && !txT) {
-                    return `<div class="rs-card yd-card">${head}<p class="rs-note" style="margin-bottom:4px;">No results recorded for yesterday.</p></div>`;
+                    return `<div class="rs-card yd-card">${head}<p class="rs-note" style="margin-bottom:4px;">No results recorded for ${title ? title.toLowerCase() : 'yesterday'} yet.</p></div>`;
                 }
                 const agg = aggregateLines(mine);
                 const rows = [
@@ -10764,7 +10897,7 @@
             const ids = [...new Set(lines.map(l => l.memberId).concat(Object.keys(txTargets || {})))]
                 .filter(id => { const m = state.team.find(x => x.id === id); return m && m.role !== 'Admin'; });
             if (ids.length === 0) {
-                return `<div class="rs-card yd-card">${head}<p class="rs-note" style="margin-bottom:4px;">No results recorded for yesterday.</p></div>`;
+                return `<div class="rs-card yd-card">${head}<p class="rs-note" style="margin-bottom:4px;">No results recorded for ${title ? title.toLowerCase() : 'yesterday'} yet.</p></div>`;
             }
             const cols = ['Txns', 'Target', '%', 'Turnover', 'Average'].concat(showRevenue ? ['Revenue'] : []).concat(['BBG']);
             const rowFor = (name, agg, t, cls) => `<tr class="${cls || ''}"><th>${name}</th>
@@ -10781,6 +10914,11 @@
                     <thead><tr><th></th>${cols.map(c => `<th>${c}</th>`).join('')}</tr></thead>
                     <tbody>${rowFor('Workplace total', aggregateLines(allLines), totalT, 'rs-total')}${members.map(r => rowFor(escapeHtml(r.name), r.agg, r.t)).join('')}</tbody>
                 </table></div></div>`;
+        }
+
+        // v-0.94: today's results so far (workplace total + each member).
+        function buildTodayCard(memberId) {
+            return buildYesterdayCard(memberId || null, 0, 'Today').replace('rs-card yd-card', 'rs-card yd-card td-card');
         }
 
         function renderHomeYesterday() {
@@ -10810,7 +10948,7 @@
             if (becameAdmin && home.querySelector(':scope > .stab-bar')) showSectionTab(home, 'Workplace');
             if (isAdmin) {
                 const periodKey = toDateKey(new Date()).slice(0, 7);
-                try { el.innerHTML = buildYesterdayCard(null) + buildWpResultsCard(periodKey); }
+                try { el.innerHTML = buildTodayCard(null) + buildYesterdayCard(null) + buildWpResultsCard(periodKey); }
                 catch (e) { console.error('home workplace', e); el.innerHTML = ''; }
             }
             refreshSectionTabs();
@@ -11300,11 +11438,24 @@
                     const requester = assigneeMap[req.requesterId];
                     const targetMember = assigneeMap[req.targetMemberId];
                     const isRecipientStep = req.status === 'pending_recipient';
+                    const isRequesterStep = req.status === 'pending_requester';
                     const iAmRecipient = canRespondAsRecipient(req);
                     const iCanApprove = canApproveSwap(req);
+                    const iConfirm = isRequesterStep && currentMember && req.requesterId === currentMember.id;
 
                     let actionsHtml;
-                    if (iAmRecipient) {
+                    if (iConfirm) {
+                        actionsHtml = `
+                            <p style="font-size:12px; color:#475569; margin:0 0 6px;">${escapeHtml(req.registeredByName || 'Management')} registered this swap you asked for. Is it as you requested?</p>
+                            <div class="card-actions">
+                                <button class="btn btn-success" onclick="respondSwapAsRequester('${req.id}', true)"><i class="fas fa-check"></i> Confirm</button>
+                                <button class="btn btn-danger" onclick="respondSwapAsRequester('${req.id}', false)"><i class="fas fa-times"></i> Not as I asked</button>
+                            </div>
+                        `;
+                    } else if (isRequesterStep) {
+                        actionsHtml = `<p style="font-size:12px; color:#999;">Registered by ${escapeHtml(req.registeredByName || 'management')} — waiting for ${requester ? escapeHtml(requester.name) : 'the employee'} to confirm.</p>
+                            ${canManageRequests() ? `<div class="card-actions"><button class="btn btn-secondary" onclick="cancelRegisteredSwap('${req.id}')"><i class="fas fa-trash"></i> Cancel</button></div>` : ''}`;
+                    } else if (iAmRecipient) {
                         actionsHtml = `
                             <div class="card-actions">
                                 <button class="btn btn-success" onclick="respondSwapAsRecipient('${req.id}', true)"><i class="fas fa-check"></i> Accept</button>
@@ -11328,7 +11479,7 @@
                         <div class="inbox-item unread">
                             <div class="inbox-item-header">
                                 <strong style="font-size:14px;">${requester ? requester.name : 'Someone'} ↔ ${targetMember ? targetMember.name : 'a member'} shift swap</strong>
-                                <span class="vr-status ${isRecipientStep ? 'pending' : 'approved'}">${isRecipientStep ? 'Awaiting colleague' : 'Awaiting approval'}</span>
+                                <span class="vr-status ${isRecipientStep || isRequesterStep ? 'pending' : 'approved'}">${isRequesterStep ? 'Awaiting confirmation' : isRecipientStep ? 'Awaiting colleague' : 'Awaiting approval'}</span>
                             </div>
                             <p style="font-size:13px; color:#666; margin-bottom:8px;">
                                 Dates: ${req.requesterDateKey || '?'} ↔ ${req.targetDateKey || '?'}
@@ -11402,7 +11553,7 @@
             // v-0.82: My Swaps lists only the swaps I am part of; managers approve in Vacation management.
             const meId = currentMember ? currentMember.id : null;
             const relevantRequests = state.swapRequests.filter(r =>
-                (r.status === 'pending_recipient' || r.status === 'pending_approval') &&
+                (r.status === 'pending_recipient' || r.status === 'pending_approval' || r.status === 'pending_requester') &&
                 meId && (r.requesterId === meId || r.targetMemberId === meId));
             const relevantDayOffRequests = state.dayOffSwapRequests.filter(r =>
                 r.status === 'pending' && meId && (r.requesterId === meId || r.targetMemberId === meId));
@@ -11514,6 +11665,131 @@
             await createNotification(req.requesterId, `Your shift swap was approved and applied (${dateKeys.join(' and ')}).`);
             await createNotification(req.targetMemberId, `The shift swap you accepted was approved and applied (${dateKeys.join(' and ')}).`);
             logAction('Shift swap approved', `${requesterName} ↔ ${targetName} on ${dateKeys.join(', ')} — approved by ${approvedByName}`);
+        }
+
+        // ===== v-0.94: VERBAL SWAPS =====
+        // A Lead/Admin registers a swap an employee asked for in person. Registering it is
+        // management's approval; the employee then confirms it is as they asked, and only
+        // then are the shifts exchanged (same Pattern B as any swap).
+        function canRegisterSwapFor(requester, target) {
+            const role = getUserRole();
+            if (role.name === 'Admin') return true;
+            if (role.name !== 'Lead') return false;
+            if (requester.role === 'Lead' || target.role === 'Lead') return false;
+            if (currentMember && (requester.id === currentMember.id || target.id === currentMember.id)) return false;
+            return true;
+        }
+
+        function openRegisterSwapModal() {
+            const team = [...state.team].sort((a, b) => (a.name || '').localeCompare(b.name || ''));
+            const opts = team.map(m => `<option value="${m.id}">${escapeHtml(m.name || '')}</option>`).join('');
+            document.getElementById('rsRequester').innerHTML = '<option value="">Select…</option>' + opts;
+            document.getElementById('rsTarget').innerHTML = '<option value="">Select…</option>' + opts;
+            const vmSel = document.getElementById('vmMember');
+            if (vmSel && vmSel.value) document.getElementById('rsRequester').value = vmSel.value;
+            document.getElementById('rsRequesterDate').value = '';
+            document.getElementById('rsTargetDate').value = '';
+            document.getElementById('rsNote').value = '';
+            document.getElementById('rsError').classList.remove('active');
+            updateRegisterSwapPreview();
+            document.getElementById('registerSwapModalOverlay').classList.add('active');
+        }
+
+        function closeRegisterSwapModal() {
+            document.getElementById('registerSwapModalOverlay').classList.remove('active');
+        }
+
+        function rsShiftsText(memberId, dateKey) {
+            if (!memberId || !dateKey) return '';
+            const list = state.assignments.filter(a => a.memberId === memberId && a.dateKey === dateKey && a.published);
+            if (list.length === 0) return 'day off';
+            return list.map(a => {
+                const s = state.shifts.find(x => x.id === a.shiftId);
+                const loc = s ? state.locations.find(l => l.id === s.locationId) : null;
+                return s ? `${s.start}-${s.end}${loc ? ' ' + loc.name : ''}` : '';
+            }).join(', ');
+        }
+
+        function updateRegisterSwapPreview() {
+            const r = document.getElementById('rsRequester').value;
+            const t = document.getElementById('rsTarget').value;
+            const rd = document.getElementById('rsRequesterDate').value;
+            const td = document.getElementById('rsTargetDate').value;
+            const el = document.getElementById('rsPreview');
+            const rn = assigneeMap[r] ? assigneeMap[r].name : '';
+            const tn = assigneeMap[t] ? assigneeMap[t].name : '';
+            if (!r || !t || !rd || !td) { el.innerHTML = '<span class="ac-note">Choose both employees and both days to see the shifts that will be exchanged.</span>'; return; }
+            const days = [...new Set([rd, td])].sort();
+            el.innerHTML = days.map(dk => `<div><strong>${dk}</strong> — ${escapeHtml(rn)}: ${escapeHtml(rsShiftsText(r, dk))} ⇄ ${escapeHtml(tn)}: ${escapeHtml(rsShiftsText(t, dk))}</div>`).join('') +
+                '<div class="ac-note">All shifts both hold on these days are exchanged between them.</div>';
+        }
+
+        async function saveRegisteredSwap() {
+            const err = document.getElementById('rsError');
+            const fail = msg => { err.textContent = msg; err.classList.add('active'); };
+            const requesterId = document.getElementById('rsRequester').value;
+            const targetId = document.getElementById('rsTarget').value;
+            const rd = document.getElementById('rsRequesterDate').value;
+            const td = document.getElementById('rsTargetDate').value;
+            const note = document.getElementById('rsNote').value.trim();
+            if (!requesterId || !targetId || !rd || !td) return fail('Fill in both employees and both days.');
+            if (requesterId === targetId) return fail('Choose two different employees.');
+            const requester = state.team.find(m => m.id === requesterId);
+            const target = state.team.find(m => m.id === targetId);
+            if (!requester || !target) return fail('Employee not found.');
+            if (!canRegisterSwapFor(requester, target)) return fail('Only an Admin can register a swap involving a Lead or yourself.');
+            const has = (id, dk) => state.assignments.some(a => a.memberId === id && a.dateKey === dk && a.published);
+            if (!has(requesterId, rd) && !has(targetId, td) && !has(requesterId, td) && !has(targetId, rd)) return fail('Neither employee has a published shift on those days.');
+            const ra = state.assignments.find(a => a.memberId === requesterId && a.dateKey === rd && a.published);
+            const ta = state.assignments.find(a => a.memberId === targetId && a.dateKey === td && a.published);
+            const byName = currentMember ? currentMember.name : 'Admin';
+            await fns.addDoc(fns.collection(db, 'swapRequests'), {
+                requesterId,
+                requesterRole: requester.role || 'Member',
+                requesterAssignmentId: ra ? ra.id : null,
+                requesterDateKey: rd,
+                targetAssignmentId: ta ? ta.id : null,
+                targetMemberId: targetId,
+                targetRole: target.role || 'Member',
+                targetDateKey: td,
+                message: note,
+                status: 'pending_requester',
+                verbal: true,
+                registeredById: currentMember ? currentMember.id : null,
+                registeredByName: byName,
+                movedAssignments: [],
+                createdAt: new Date().toISOString()
+            });
+            await createNotification(requesterId, `${byName} registered the shift swap you asked for with ${target.name} (${rd} ↔ ${td}). Open My Swaps to confirm it is as you requested.`);
+            await createNotification(targetId, `${byName} registered a shift swap between you and ${requester.name} (${rd} ↔ ${td}). It will be applied once ${requester.name} confirms.`);
+            logAction('Verbal swap registered', `${requester.name} ↔ ${target.name}: ${rd} ↔ ${td} — by ${byName}`);
+            closeRegisterSwapModal();
+            renderVacationMgmt();
+        }
+
+        async function respondSwapAsRequester(requestId, confirm) {
+            const req = state.swapRequests.find(r => r.id === requestId);
+            if (!req || !currentMember || req.requesterId !== currentMember.id || req.status !== 'pending_requester') return;
+            const targetName = assigneeMap[req.targetMemberId] ? assigneeMap[req.targetMemberId].name : req.targetMemberId;
+            if (!confirm) {
+                await fns.updateDoc(fns.doc(db, 'swapRequests', requestId), { status: 'declined', declinedReason: 'Not as requested' });
+                if (req.registeredById) await createNotification(req.registeredById, `${currentMember.name} said the swap you registered (${req.requesterDateKey} ↔ ${req.targetDateKey}) is not as they asked. Nothing was changed.`);
+                await createNotification(req.targetMemberId, `The swap between you and ${currentMember.name} was not applied.`);
+                logAction('Verbal swap rejected by employee', `${currentMember.name} ↔ ${targetName}: ${req.requesterDateKey} ↔ ${req.targetDateKey}`);
+                return;
+            }
+            await fns.updateDoc(fns.doc(db, 'swapRequests', requestId), { requesterConfirmedAt: new Date().toISOString() });
+            await executeSwap(req, requestId, `${req.registeredByName || 'Management'} (verbal, confirmed by ${currentMember.name})`);
+            if (req.registeredById) await createNotification(req.registeredById, `${currentMember.name} confirmed the swap you registered — it has been applied.`);
+        }
+
+        async function cancelRegisteredSwap(requestId) {
+            const req = state.swapRequests.find(r => r.id === requestId);
+            if (!req || req.status !== 'pending_requester') return;
+            if (!confirm('Cancel this registered swap? Nothing has been changed yet.')) return;
+            await fns.deleteDoc(fns.doc(db, 'swapRequests', requestId));
+            await createNotification(req.requesterId, `The swap registered for you (${req.requesterDateKey} ↔ ${req.targetDateKey}) was cancelled.`);
+            logAction('Verbal swap cancelled', `${req.requesterDateKey} ↔ ${req.targetDateKey}`);
         }
 
         // ===== VACATION (Fase E) =====
@@ -12358,7 +12634,7 @@
                         <div>${l.receivedAmount.toFixed(2)} ${l.receivedCcy}</div>
                         <div>${l.deliveredAmount.toFixed(2)} ${l.deliveredCcy}</div>
                         ${showRevenue ? `<div>${revenue.toFixed(2)}</div>` : ''}
-                        <div>${l.bbg ? '<i class="fas fa-check" style="color:#22c55e;"></i>' : '—'}</div>
+                        <div>${bbgCellHtml(l)}</div>
                         <div class="${indexClass}">${indexText}</div>
                         <button class="btn btn-secondary" style="padding:4px 8px;" onclick="editDraftLine(${idx})" title="Edit">
                             <i class="fas fa-pen"></i>
@@ -12374,7 +12650,7 @@
             const turnover = currentResultLines.reduce((sum, l) => sum + calcLineTurnover(l), 0);
             const revenueTotal = currentResultLines.reduce((sum, l) => sum + calcLineRevenue(l), 0);
             const average = transactions > 0 ? turnover / transactions : 0;
-            const bbgTotal = currentResultLines.filter(l => l.bbg).length;
+            const bbgTotal = currentResultLines.filter(l => l.bbg && !l.bbgNotCharged).length;
 
             document.getElementById('resultsTotalTransactions').textContent = transactions;
             document.getElementById('resultsTotalTurnover').textContent = turnover.toFixed(2);
@@ -12520,10 +12796,12 @@
             const transactions = lines.length;
             const turnover = lines.reduce((sum, l) => sum + calcLineTurnover(l), 0);
             const revenue = lines.reduce((sum, l) => sum + calcLineRevenue(l), 0);
-            const bbg = lines.filter(l => l.bbg).length;
+            // v-0.94: a BBG sold but not charged (marked in Results Validation) does not count.
+            const bbg = lines.filter(l => l.bbg && !l.bbgNotCharged).length;
+            const bbgNotCharged = lines.filter(l => l.bbg && l.bbgNotCharged).length;
             const average = transactions > 0 ? turnover / transactions : 0;
             const revenuePerTx = transactions > 0 ? revenue / transactions : 0;
-            return { transactions, turnover, revenue, bbg, average, revenuePerTx };
+            return { transactions, turnover, revenue, bbg, bbgNotCharged, average, revenuePerTx };
         }
 
         function renderResults() {
@@ -12640,7 +12918,7 @@
                             <div>${Number(recvAmount).toFixed(2)} ${recvCcy}</div>
                             <div>${isLegacy ? '<span style="color:#ea580c;">Needs update</span>' : Number(l.deliveredAmount).toFixed(2) + ' ' + (l.deliveredCcy || '')}</div>
                             ${showRevenue ? `<div>${revenue.toFixed(2)}</div>` : ''}
-                            <div>${l.bbg ? '<i class="fas fa-check" style="color:#22c55e;"></i>' : '—'}</div>
+                            <div>${bbgCellHtml(l)}</div>
                             <div class="${indexClass}">${indexText}</div>
                             ${locked ? '<span></span><span class="rs-lock" title="Validated — only a Lead or Admin can change it"><i class="fas fa-lock"></i></span>' : `
                             <button class="btn btn-secondary" style="padding:4px 8px;" onclick="openEditTransactionModal('${l.id}')" title="Edit">
@@ -13476,13 +13754,18 @@
                                 ${isValidated ? '<span class="vr-status approved" style="margin-left:8px;">Validated</span>' : '<span class="vr-status pending" style="margin-left:8px;">Not validated</span>'}
                             </div>
                             <span style="font-size:13px; color:#666;">
-                                ${day.transactions} txns • ${day.turnover.toFixed(0)} turnover • ${day.average.toFixed(0)} avg${showRevenue ? " • " + day.revenue.toFixed(0) + " rev" : ""} • ${day.bbg} BBG
+                                ${day.transactions} txns • ${day.turnover.toFixed(0)} turnover • ${day.average.toFixed(0)} avg${showRevenue ? " • " + day.revenue.toFixed(0) + " rev" : ""} • ${day.bbg} BBG${day.bbgNotCharged ? ` <span class="bbg-nc-note">(${day.bbgNotCharged} not charged)</span>` : ''}
                             </span>
                         </div>
                         <div class="card-actions">
                             <button class="btn btn-secondary" onclick="openRvDayTransactions('${memberId}','${dk}')">
                                 <i class="fas fa-list-check"></i> Edit transactions
                             </button>
+                            ${(day.bbg + day.bbgNotCharged) > 0 ? `
+                                <button class="btn btn-secondary" onclick="setBbgNotCharged('${memberId}','${dk}')">
+                                    <i class="fas fa-ban"></i> BBG not charged
+                                </button>
+                            ` : ''}
                             ${assignmentId ? `
                                 <button class="btn btn-secondary" onclick="openResultsModal('${assignmentId}')">
                                     <i class="fas fa-pen"></i> Edit all
@@ -13547,7 +13830,7 @@
                             <div>${Number(recvAmount).toFixed(2)} ${recvCcy}</div>
                             <div>${l.deliveredAmount != null ? Number(l.deliveredAmount).toFixed(2) + ' ' + (l.deliveredCcy || '') : '—'}</div>
                             ${showRevenue ? `<div>${revenue.toFixed(2)}</div>` : ''}
-                            <div>${l.bbg ? '<i class="fas fa-check" style="color:#22c55e;"></i>' : '—'}</div>
+                            <div>${l.bbg ? `<button class="bbg-toggle ${l.bbgNotCharged ? 'off' : ''}" onclick="toggleLineBbgCharged('${l.id}')" title="${l.bbgNotCharged ? 'Not charged — tap to mark as charged' : 'Charged — tap to mark as not charged'}">${l.bbgNotCharged ? '<i class="fas fa-ban"></i>' : '<i class="fas fa-check"></i>'}</button>` : '—'}</div>
                             <div class="${indexClass}">${indexText}</div>
                             <button class="btn btn-secondary" style="padding:4px 8px;" onclick="openEditTransactionModal('${l.id}')" title="Edit transaction">
                                 <i class="fas fa-pen"></i>
@@ -13796,6 +14079,61 @@
             if (canEditResultsDay(memberId, dateKey)) return false;
             alert(`The results for ${dateKey} have been validated. Only a Lead or Admin can change them now.`);
             return true;
+        }
+
+        // ===== v-0.94: BBG sold but not charged =====
+        // A BBG ticked on a transaction that the customer finally did not pay for is
+        // flagged bbgNotCharged on the line: it stays visible but no longer counts
+        // anywhere (results, WP Results, BBG bonus, reports).
+        function bbgCellHtml(l) {
+            if (!l.bbg) return '—';
+            return l.bbgNotCharged
+                ? '<span class="bbg-nc" title="BBG not charged — does not count"><i class="fas fa-ban"></i></span>'
+                : '<i class="fas fa-check" style="color:#22c55e;"></i>';
+        }
+
+        function refreshRvDayDetail(memberId, dateKey) {
+            if (rvSelectedDateKey === dateKey) {
+                rvSelectedDateKey = null;
+                toggleRvDayDetail(memberId, dateKey);
+            }
+        }
+
+        async function toggleLineBbgCharged(lineId) {
+            const l = state.resultLines.find(x => x.id === lineId);
+            if (!l || !l.bbg) return;
+            const notCharged = !l.bbgNotCharged;
+            await fns.updateDoc(fns.doc(db, 'resultLines', lineId), { bbgNotCharged: notCharged });
+            l.bbgNotCharged = notCharged;
+            const m = assigneeMap[l.memberId];
+            logAction(notCharged ? 'BBG marked not charged' : 'BBG marked charged', `${l.dateKey} for ${m ? m.name : l.memberId}`);
+            renderRvDailyList();
+            refreshRvDayDetail(l.memberId, l.dateKey);
+        }
+
+        async function setBbgNotCharged(memberId, dateKey) {
+            const lines = sortLinesInOrder(state.resultLines.filter(l => l.memberId === memberId && l.dateKey === dateKey && l.bbg));
+            if (lines.length === 0) return;
+            const current = lines.filter(l => l.bbgNotCharged).length;
+            const answer = prompt(`${dateKey}: ${lines.length} BBG ticked.\nHow many were NOT charged? (0–${lines.length})`, String(current));
+            if (answer === null) return;
+            const n = parseInt(answer, 10);
+            if (isNaN(n) || n < 0 || n > lines.length) { alert(`Enter a number from 0 to ${lines.length}.`); return; }
+            // Keep lines already marked; add or remove marks from the last transactions of the day.
+            const marked = lines.filter(l => l.bbgNotCharged);
+            const unmarked = lines.filter(l => !l.bbgNotCharged);
+            const changes = [];
+            if (n > marked.length) unmarked.slice(-(n - marked.length)).forEach(l => changes.push([l, true]));
+            if (n < marked.length) marked.slice(-(marked.length - n)).forEach(l => changes.push([l, false]));
+            if (changes.length === 0) return;
+            const batch = fns.writeBatch(db);
+            changes.forEach(([l, v]) => batch.update(fns.doc(db, 'resultLines', l.id), { bbgNotCharged: v }));
+            await batch.commit();
+            changes.forEach(([l, v]) => { l.bbgNotCharged = v; });
+            const m = assigneeMap[memberId];
+            logAction('BBG not charged', `${dateKey} for ${m ? m.name : memberId}: ${n} of ${lines.length} BBG not charged`);
+            renderRvDailyList();
+            refreshRvDayDetail(memberId, dateKey);
         }
 
         async function validateResultsDay(memberId, dateKey) {
@@ -14093,7 +14431,7 @@
             // --- Swaps: waiting for action, then history ---
             const involves = r => !memberId || [r.requesterId, r.targetMemberId, r.memberId].includes(memberId);
             const pendingHtml = buildPendingSwapCards(
-                state.swapRequests.filter(r => (r.status === 'pending_recipient' || r.status === 'pending_approval') && involves(r)),
+                state.swapRequests.filter(r => (r.status === 'pending_recipient' || r.status === 'pending_approval' || r.status === 'pending_requester') && involves(r)),
                 state.dayOffSwapRequests.filter(r => r.status === 'pending' && involves(r)),
                 state.rescheduleRequests.filter(r => r.status === 'pending' && involves(r)));
             const hist = getSwapHistoryItems(true)
@@ -15131,8 +15469,45 @@
             }
 
             logAction('Bonus settings saved', `Period ${periodKey}, mode ${mode}, ${currentBonusTiers.length} tier(s)`);
-            alert('Bonus settings saved for ' + periodKey + '.');
+            markBonusDirty(false);
+            alert('All bonus settings saved for ' + periodKey + '.');
         }
+
+        // v-0.94: "Save all" in the period bar shows when something changed and is not saved yet.
+        function markBonusDirty(on) {
+            const b = document.getElementById('bonusSaveAllBtn');
+            if (b) b.classList.toggle('dirty', !!on);
+        }
+        (function watchBonusChanges() {
+            const box = document.getElementById('bonusSettings');
+            if (!box) return;
+            const isPeriod = el => el && (el.id === 'bonusMonthSelect' || el.id === 'bonusYearSelect');
+            box.addEventListener('input', e => { if (!isPeriod(e.target)) markBonusDirty(true); });
+            box.addEventListener('change', e => { if (!isPeriod(e.target)) markBonusDirty(true); });
+            box.addEventListener('click', e => {
+                const btn = e.target.closest('button');
+                if (!btn || btn.closest('.stab-bar') || btn.closest('.period-bar')) return;
+                const oc = btn.getAttribute('onclick') || '';
+                if (/saveBonusConfig|previewTxDistribution|openBonusCopyModal/.test(oc)) return;
+                markBonusDirty(true);
+            });
+            const origLoad = window.loadBonusConfig;
+            if (typeof origLoad === 'function') {
+                window.loadBonusConfig = function () {
+                    const r = origLoad.apply(this, arguments);
+                    Promise.resolve(r).then(() => markBonusDirty(false));
+                    return r;
+                };
+            }
+            const origCopy = window.applyBonusCopy;
+            if (typeof origCopy === 'function') {
+                window.applyBonusCopy = function () {
+                    const r = origCopy.apply(this, arguments);
+                    markBonusDirty(true);
+                    return r;
+                };
+            }
+        })();
 
         // ===== COPY BONUS SETTINGS (v-0.92) =====
         function bonusPeriodLabel(periodKey) {
@@ -15296,7 +15671,9 @@
             const summaryEl = document.getElementById('wpResultsSummary');
             const byMemberEl = document.getElementById('wpResultsByMember');
             if (!summaryEl || !byMemberEl) return;
-            summaryEl.innerHTML = buildWpResultsCard(getWpPeriodKey());
+            // v-0.94: today's results on top when the current month is shown.
+            const pk = getWpPeriodKey();
+            summaryEl.innerHTML = (pk === toDateKey(new Date()).slice(0, 7) ? buildTodayCard(null) : '') + buildWpResultsCard(pk);
             byMemberEl.innerHTML = '';
         }
 
@@ -15874,9 +16251,11 @@
             (report.notes || []).forEach(note => {
                 doc.setFontSize(8);
                 doc.setTextColor(100, 116, 139);
-                doc.text(note, margin, y - 1);
+                // v-0.94: long notes wrap instead of running off the page.
+                const noteLines = doc.splitTextToSize(note, doc.internal.pageSize.getWidth() - margin * 2);
+                doc.text(noteLines, margin, y - 1);
                 doc.setTextColor(0, 0, 0);
-                y += 4;
+                y += 4 * noteLines.length;
             });
 
             report.sections.forEach(sec => {
@@ -16698,34 +17077,18 @@
                 sections.push({ heading: member.name, head, rows, foot, fontSize: 7, cellPadding: 1, gapAfter: 6 });
             });
 
-            // Weekday vs weekend summary: chart + table, ahead of the daily detail.
+            // v-0.94: the weekday vs weekend analysis was removed; a plain total per employee stays.
             if (split.length > 0) {
-                const sumWeekday = split.reduce((a, x) => a + x.weekday, 0);
-                const sumWeekend = split.reduce((a, x) => a + x.weekend, 0);
-                const summaryHead = ['Employee', 'Weekdays (h)', 'Weekends (h)', 'Total (h)'];
+                const summaryHead = ['Employee', 'Total (h)'];
                 if (showPay) summaryHead.push('Pay');
                 const summaryRows = split.map(x => {
-                    const row = [x.name, numCell(x.weekday, 2), numCell(x.weekend, 2), numCell(x.weekday + x.weekend, 2)];
+                    const row = [x.name, numCell(x.weekday + x.weekend, 2)];
                     if (showPay) row.push(numCell(x.pay, 2));
                     return row;
                 });
-                const summaryFoot = ['Total', numCell(sumWeekday, 2), numCell(sumWeekend, 2), numCell(sumWeekday + sumWeekend, 2)];
+                const summaryFoot = ['Total', numCell(grandHours, 2)];
                 if (showPay) summaryFoot.push(numCell(grandPay, 2));
-                sections.unshift(
-                    {
-                        heading: 'Weekdays vs weekends',
-                        chart: {
-                            unit: 'h',
-                            series: [
-                                { name: 'Weekdays (Mon–Fri)', color: REPORT_COLORS.blue },
-                                { name: 'Weekends (Sat–Sun)', color: [234, 88, 12] }
-                            ],
-                            rows: split.map(x => ({ label: x.name, values: [x.weekday, x.weekend] }))
-                        },
-                        gapAfter: 3
-                    },
-                    { head: summaryHead, rows: summaryRows, foot: summaryFoot, fontSize: 8, cellPadding: 1.2, columnStyles: { 0: { halign: 'left' } }, gapAfter: 10 }
-                );
+                sections.unshift({ heading: 'Total per employee', head: summaryHead, rows: summaryRows, foot: summaryFoot, fontSize: 8, cellPadding: 1.2, columnStyles: { 0: { halign: 'left' } }, gapAfter: 10 });
             }
 
             return {
@@ -16741,6 +17104,128 @@
 
         function generateHoursReport(format) {
             renderReport(buildHoursReport(), format);
+        }
+
+        // ----- Daily staff cost vs revenue (v-0.94) -----
+        // Each member's full monthly cost (salary or hourly pay + tiers bonus + HR expenses)
+        // is spread over the hours they were on shift that month, so a day's cost is
+        // proportional to the hours worked that day. Revenue is what each member
+        // generated on the same date (Results).
+        function buildDailyStaffCostReport() {
+            if (!canSeeRevenue()) return { error: 'Only an Admin can see revenue.' };
+            const periodKey = getReportPeriodKey();
+            const [y, m] = periodKey.split('-').map(Number);
+            const fromKey = `${periodKey}-01`;
+            const toKey = `${periodKey}-${String(new Date(y, m, 0).getDate()).padStart(2, '0')}`;
+            const expenses = state.employeeExpenses || [];
+            const ccy = getBaseCurrency();
+            const money = ccy ? ` (${ccy})` : '';
+
+            // Hours on shift per member per day.
+            const minutes = {}; // memberId → dateKey → minutes
+            state.assignments.filter(a => a.dateKey >= fromKey && a.dateKey <= toKey).forEach(a => {
+                const shift = state.shifts.find(sh => sh.id === a.shiftId);
+                if (!shift) return;
+                const mins = shift.grossMinutes || calcGrossMinutes(shift.start, shift.end);
+                if (!minutes[a.memberId]) minutes[a.memberId] = {};
+                minutes[a.memberId][a.dateKey] = (minutes[a.memberId][a.dateKey] || 0) + mins;
+            });
+
+            // Revenue per member per day, and per day in total.
+            const revenue = {}; const dayRevenue = {};
+            state.resultLines.filter(l => l.dateKey >= fromKey && l.dateKey <= toKey).forEach(l => {
+                const r = calcLineRevenue(l);
+                const k = `${l.memberId}|${l.dateKey}`;
+                revenue[k] = (revenue[k] || 0) + r;
+                dayRevenue[l.dateKey] = (dayRevenue[l.dateKey] || 0) + r;
+            });
+
+            const members = state.team.filter(mb => !mb.startDate || mb.startDate <= toKey);
+            const perDay = {}; // dateKey → [{ name, hours, cost, revenue }]
+            const unallocated = [];
+            members.forEach(member => {
+                const days = minutes[member.id] || {};
+                const totalMin = Object.values(days).reduce((a, b) => a + b, 0);
+                const cost = computeMemberMonthCost(member, periodKey, expenses).total;
+                if (totalMin === 0) { if (cost > 0) unallocated.push(`${member.name} (${cost.toFixed(2)})`); return; }
+                Object.entries(days).forEach(([dk, mins]) => {
+                    if (!perDay[dk]) perDay[dk] = [];
+                    perDay[dk].push({ name: member.name, hours: mins / 60, cost: cost * mins / totalMin, revenue: revenue[`${member.id}|${dk}`] || 0 });
+                });
+            });
+
+            const dates = [...new Set(Object.keys(perDay).concat(Object.keys(dayRevenue)))].sort();
+            if (dates.length === 0) return { error: 'No shifts or results in this period.' };
+
+            const pct = (c, r) => r > 0 ? numCell(c / r * 100, 1) : '—';
+            const dayLabel = dk => `${dk} ${dateKeyToDate(dk).toLocaleDateString('en-GB', { weekday: 'short' })}`;
+            const summaryRows = [], summarySign = [];
+            const detailRows = [], detailSign = [], detailFirst = [];
+            let gHours = 0, gCost = 0, gRev = 0;
+            dates.forEach(dk => {
+                const staff = (perDay[dk] || []).sort((a, b) => a.name.localeCompare(b.name));
+                const hours = staff.reduce((s2, x) => s2 + x.hours, 0);
+                const cost = staff.reduce((s2, x) => s2 + x.cost, 0);
+                const rev = dayRevenue[dk] || 0;
+                gHours += hours; gCost += cost; gRev += rev;
+                summaryRows.push([dayLabel(dk), String(staff.length), numCell(hours, 2), numCell(cost, 2), numCell(rev, 2), numCell(rev - cost, 2), pct(cost, rev)]);
+                summarySign.push(rev - cost);
+                staff.forEach((x, i) => {
+                    detailRows.push([i === 0 ? dayLabel(dk) : '', x.name, numCell(x.hours, 2), numCell(x.cost, 2), numCell(x.revenue, 2), numCell(x.revenue - x.cost, 2)]);
+                    detailSign.push(x.revenue - x.cost);
+                    detailFirst.push(i === 0);
+                });
+                const others = rev - staff.reduce((s2, x) => s2 + x.revenue, 0);
+                if (Math.abs(others) > 0.005) {
+                    detailRows.push([staff.length ? '' : dayLabel(dk), 'Revenue from members not on shift', '—', '—', numCell(others, 2), numCell(others, 2)]);
+                    detailSign.push(others);
+                    detailFirst.push(!staff.length);
+                }
+            });
+
+            const notes = ['Monthly cost per employee (pay, tiers bonus, HR expenses) is spread over their hours on shift.'];
+            if (unallocated.length) notes.push(`Not on any shift this month (cost not in the daily figures): ${unallocated.join(', ')}.`);
+
+            return {
+                title: 'Daily staff cost vs revenue',
+                periodLabel: getReportPeriodLabel(),
+                notes,
+                sections: [
+                    {
+                        heading: 'Per day',
+                        head: ['Date', 'Staff', 'Hours', `Staff cost${money}`, `Revenue${money}`, `Revenue − cost${money}`, 'Cost / revenue %'],
+                        rows: summaryRows,
+                        foot: ['Total', '', numCell(gHours, 2), numCell(gCost, 2), numCell(gRev, 2), numCell(gRev - gCost, 2), pct(gCost, gRev)],
+                        columnStyles: { 0: { halign: 'left' } },
+                        cellStyle: (ri, ci) => ci === 5 ? { text: summarySign[ri] >= 0 ? [22, 163, 74] : [220, 38, 38], bold: true } : null,
+                        fontSize: 8,
+                        gapAfter: 10
+                    },
+                    {
+                        heading: 'Per employee on shift',
+                        head: ['Date', 'Employee', 'Hours', `Cost${money}`, `Revenue${money}`, `Revenue − cost${money}`],
+                        rows: detailRows,
+                        columnStyles: { 0: { halign: 'left' }, 1: { halign: 'left' } },
+                        headColor: REPORT_COLORS.green,
+                        cellStyle: (ri, ci) => {
+                            if (ci === 5) return { text: detailSign[ri] >= 0 ? [22, 163, 74] : [220, 38, 38], bold: true };
+                            if (ci === 0 && detailFirst[ri]) return { bold: true };
+                            return null;
+                        },
+                        fontSize: 7,
+                        cellPadding: 1,
+                        gapAfter: 6
+                    }
+                ],
+                footerText: `Month: staff cost ${gCost.toFixed(2)} — revenue ${gRev.toFixed(2)} — result ${(gRev - gCost).toFixed(2)}${money}`,
+                sheetName: 'Daily cost',
+                fileBase: `GEDK_daily_staff_cost_${periodKey}`,
+                logLabel: `Daily staff cost vs revenue, ${getReportPeriodLabel()}`
+            };
+        }
+
+        function generateDailyStaffCostReport(format) {
+            renderReport(buildDailyStaffCostReport(), format);
         }
 
         // ----- Employee expenses (v-0.70) -----
@@ -16768,6 +17253,40 @@
             return { amount: pay, basis: `Hourly pay (${(minutes / 60).toFixed(2)} h)` };
         }
 
+        // v-0.94: a member's full cost for one month (salary or hourly pay, tiers bonus and
+        // every HR expense), shared by the Employee expenses and Daily staff cost reports.
+        function computeMemberMonthCost(member, periodKey, expenses) {
+            const own = expenses.filter(e => hrExpenseAppliesTo(e, member.id));
+            const salary = getMemberSalaryForPeriod(member, periodKey);
+            const bonus = getMemberBonusForPeriod(member, periodKey);
+            // Fixed and "% of salary" expenses marked "Counts as bonus" join the tiers bonus
+            // in the "% of salary + bonus" base.
+            // Calculated in order: fixed and "% of salary" → "% of salary + bonus" →
+            // "% of salary + bonus + other expenses" (base includes every other expense of the member).
+            const calc = new Map();
+            own.forEach(e => {
+                const v = Number(e.value) || 0;
+                if (e.kind === 'fixed') calc.set(e.id, { base: null, amount: v });
+                else if (e.kind === 'percent') calc.set(e.id, { base: salary.amount, amount: salary.amount * v / 100 });
+            });
+            const fixedBonus = own
+                .filter(e => e.isBonus && canCountAsBonus(e.kind))
+                .reduce((sum, e) => sum + calc.get(e.id).amount, 0);
+            own.filter(e => e.kind === 'percentBonus').forEach(e => {
+                const base = salary.amount + bonus + fixedBonus;
+                calc.set(e.id, { base, amount: base * (Number(e.value) || 0) / 100 });
+            });
+            const otherExpenses = [...calc.entries()]
+                .filter(([id]) => { const e = own.find(x => x.id === id); return e && !(e.isBonus && canCountAsBonus(e.kind)); })
+                .reduce((sum, [, c]) => sum + c.amount, 0);
+            own.filter(e => e.kind === 'percentAll').forEach(e => {
+                const base = salary.amount + bonus + fixedBonus + otherExpenses;
+                calc.set(e.id, { base, amount: base * (Number(e.value) || 0) / 100 });
+            });
+            const total = salary.amount + bonus + [...calc.values()].reduce((sum, c) => sum + c.amount, 0);
+            return { own, salary, bonus, calc, total };
+        }
+
         function buildEmployeeExpensesReport() {
             const periodKey = getReportPeriodKey();
             const expenses = (state.employeeExpenses || []).slice().sort((a, b) => (a.name || '').localeCompare(b.name || ''));
@@ -16792,33 +17311,7 @@
             let grandExpenses = 0;
 
             members.forEach(member => {
-                const own = expenses.filter(e => hrExpenseAppliesTo(e, member.id));
-                const salary = getMemberSalaryForPeriod(member, periodKey);
-                const bonus = getMemberBonusForPeriod(member, periodKey);
-                // Fixed and "% of salary" expenses marked "Counts as bonus" join the tiers bonus
-                // in the "% of salary + bonus" base.
-                // Calculated in order: fixed and "% of salary" → "% of salary + bonus" →
-                // "% of salary + bonus + other expenses" (base includes every other expense of the member).
-                const calc = new Map();
-                own.forEach(e => {
-                    const v = Number(e.value) || 0;
-                    if (e.kind === 'fixed') calc.set(e.id, { base: null, amount: v });
-                    else if (e.kind === 'percent') calc.set(e.id, { base: salary.amount, amount: salary.amount * v / 100 });
-                });
-                const fixedBonus = own
-                    .filter(e => e.isBonus && canCountAsBonus(e.kind))
-                    .reduce((sum, e) => sum + calc.get(e.id).amount, 0);
-                own.filter(e => e.kind === 'percentBonus').forEach(e => {
-                    const base = salary.amount + bonus + fixedBonus;
-                    calc.set(e.id, { base, amount: base * (Number(e.value) || 0) / 100 });
-                });
-                const otherExpenses = [...calc.entries()]
-                    .filter(([id]) => { const e = own.find(x => x.id === id); return e && !(e.isBonus && canCountAsBonus(e.kind)); })
-                    .reduce((sum, [, c]) => sum + c.amount, 0);
-                own.filter(e => e.kind === 'percentAll').forEach(e => {
-                    const base = salary.amount + bonus + fixedBonus + otherExpenses;
-                    calc.set(e.id, { base, amount: base * (Number(e.value) || 0) / 100 });
-                });
+                const { own, salary, bonus, calc } = computeMemberMonthCost(member, periodKey, expenses);
 
                 let total = 0;
                 const role = member.role || 'Member';
