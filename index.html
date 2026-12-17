@@ -3495,6 +3495,237 @@
                 padding: 15px;
             }
         }
+
+        /* ===================================================================
+           v-0.93 — New interface style ("Soft UI"), same colour palette.
+           Only visual: no sizes that affect the one-screen layout change.
+           =================================================================== */
+        :root {
+            --c-pri: #2563eb;
+            --c-pri-d: #1d4ed8;
+            --c-ink: #1e293b;
+            --c-ink2: #334155;
+            --c-mut: #64748b;
+            --c-line: #e2e8f0;
+            --c-bg: #f8fafc;
+            --c-soft: #f1f5f9;
+            --c-tint: #eff6ff;
+            --c-tint2: #dbeafe;
+            --sh-1: 0 1px 2px rgba(15, 23, 42, 0.05), 0 1px 3px rgba(15, 23, 42, 0.05);
+            --sh-2: 0 6px 18px rgba(15, 23, 42, 0.08);
+            --sh-3: 0 24px 60px rgba(15, 23, 42, 0.28);
+        }
+
+        body {
+            -webkit-font-smoothing: antialiased;
+            -moz-osx-font-smoothing: grayscale;
+            color: var(--c-ink);
+            font-variant-numeric: tabular-nums;
+        }
+
+        /* App shell: dark frame that merges with the header, light canvas inside */
+        body:has(#appContainer:not(.app-hidden)) { background: var(--c-ink); }
+        #appContainer {
+            background: var(--c-bg);
+            border-radius: 18px;
+            box-shadow: none;
+        }
+
+        /* Header */
+        .user-bar { background: var(--c-ink); border-bottom: 1px solid rgba(255, 255, 255, 0.06); }
+        .hdr-btn { border-radius: 10px; transition: background 0.15s, color 0.15s; }
+        .hdr-btn.active { background: var(--c-pri); color: white; box-shadow: 0 2px 8px rgba(37, 99, 235, 0.45); }
+        .nav-burger { border-radius: 10px; }
+        .logout-btn {
+            background: rgba(255, 255, 255, 0.08);
+            border: 1px solid rgba(255, 255, 255, 0.14);
+            border-radius: 10px;
+            transition: background 0.15s, border-color 0.15s;
+        }
+        .logout-btn:hover { background: #ef4444; border-color: #ef4444; }
+        #enablePushBtn { border-color: transparent; }
+        .user-bar-info i { color: #94a3b8; }
+        .wp-switcher { border-radius: 10px; border-color: rgba(255, 255, 255, 0.18); background: rgba(255, 255, 255, 0.08); }
+
+        /* Side menu */
+        .side-menu { background: white; border-right: 1px solid var(--c-line); }
+        .side-item { border-radius: 10px; transition: background 0.15s, color 0.15s; }
+        .side-item:hover { background: var(--c-soft); }
+        .side-item.active {
+            background: var(--c-tint);
+            color: var(--c-pri-d);
+            font-weight: 600;
+            box-shadow: inset 3px 0 0 var(--c-pri);
+        }
+        .side-item.active i { color: var(--c-pri); }
+        .side-sub { border-left-color: var(--c-line); }
+        .side-brand img { border-radius: 8px; }
+
+        /* Page title (breadcrumb) */
+        .view-title { color: #94a3b8; }
+        .view-title strong { color: var(--c-ink); font-size: 16px; font-weight: 700; letter-spacing: -0.01em; }
+
+        /* Content entrance */
+        #appContainer > .content.active { animation: gfFadeIn 0.22s ease-out; }
+        @keyframes gfFadeIn { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+
+        /* Section titles */
+        .section-title { color: var(--c-ink); font-weight: 700; letter-spacing: -0.01em; }
+        .section-title > i:first-child { color: var(--c-pri); }
+
+        /* Cards and boxes: white, hairline border, soft shadow */
+        .card, .form-section, .mates-card, .role-card, .team-member, .inbox-item,
+        .vacation-request-item, .upcoming-shift-item, .audit-log-item, .shifts-col {
+            background: white;
+            border-color: var(--c-line);
+            box-shadow: var(--sh-1);
+        }
+        .card, .form-section, .mates-card, .role-card, .team-member, .inbox-item,
+        .vacation-request-item, .shifts-col { border-radius: 14px; }
+        .card:hover, .team-member:hover, .inbox-item:hover, .vacation-request-item:hover {
+            border-color: var(--c-tint2);
+            box-shadow: var(--sh-2);
+        }
+        .audit-log-item { border-left-color: var(--c-pri); }
+
+        /* Highlight cards (same blue gradient, with a soft light) */
+        .next-shift-card, .results-summary-card, .results-totals-card, .vacation-balance-card {
+            background:
+                radial-gradient(120% 140% at 100% 0%, rgba(255, 255, 255, 0.18) 0%, rgba(255, 255, 255, 0) 55%),
+                linear-gradient(135deg, #2563eb 0%, #1d4ed8 100%);
+            box-shadow: 0 8px 22px rgba(37, 99, 235, 0.28);
+        }
+        .current-shift-card {
+            background:
+                radial-gradient(120% 140% at 100% 0%, rgba(255, 255, 255, 0.18) 0%, rgba(255, 255, 255, 0) 55%),
+                linear-gradient(135deg, #059669 0%, #047857 100%);
+            box-shadow: 0 8px 22px rgba(5, 150, 105, 0.25);
+        }
+
+        /* Buttons: flat, no jump */
+        .btn {
+            background: var(--c-pri);
+            border-radius: 10px;
+            box-shadow: 0 1px 2px rgba(37, 99, 235, 0.35);
+            transition: background 0.15s, box-shadow 0.15s;
+        }
+        .btn:hover { background: var(--c-pri-d); transform: none; box-shadow: 0 4px 12px rgba(37, 99, 235, 0.3); }
+        .btn:active { transform: scale(0.98); }
+        .btn-secondary { background: white; color: var(--c-pri-d); border: 1px solid var(--c-tint2); box-shadow: none; }
+        .btn-secondary:hover { background: var(--c-tint); box-shadow: none; }
+        .btn-danger { background: #ff6b6b; box-shadow: none; }
+        .btn-danger:hover { background: #ff5252; box-shadow: none; }
+        .btn-success { background: #51cf66; box-shadow: none; }
+        .btn-success:hover { background: #40c057; box-shadow: none; }
+
+        /* Inputs */
+        .form-group input, .form-group select, .form-group textarea,
+        .modal-box input:not([type=checkbox]):not([type=radio]), .modal-box select, .modal-box textarea {
+            background: var(--c-bg);
+            border: 1px solid var(--c-line);
+            border-radius: 10px;
+            color: var(--c-ink);
+        }
+        .form-group input:focus, .form-group select:focus, .form-group textarea:focus,
+        .modal-box input:focus, .modal-box select:focus, .modal-box textarea:focus {
+            background: white;
+            border-color: var(--c-pri);
+            box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.15);
+            outline: none;
+        }
+        .form-group label { color: var(--c-mut); font-weight: 600; }
+        input[type=checkbox], input[type=radio] { accent-color: var(--c-pri); }
+
+        /* Pills / segmented controls */
+        .settings-subtabs { background: var(--c-bg); border-bottom-color: var(--c-line); }
+        .subtab-btn { border-color: var(--c-line); color: var(--c-mut); transition: background 0.15s, color 0.15s; }
+        .subtab-btn:hover { background: var(--c-soft); }
+        .subtab-btn.active { background: var(--c-pri); border-color: var(--c-pri); color: white; box-shadow: 0 2px 8px rgba(37, 99, 235, 0.3); }
+        .view-switch { background: var(--c-soft); border: none; border-radius: 10px; padding: 3px; gap: 2px; }
+        .view-btn { background: transparent; border-radius: 8px; color: var(--c-mut); }
+        .view-btn.active { background: white; color: var(--c-pri-d); box-shadow: var(--sh-1); }
+
+        /* Tables */
+        .rs-table tbody tr:hover > th, .rs-table tbody tr:hover > td { background: var(--c-bg); }
+        .sg-header { background: var(--c-tint); color: var(--c-ink2); }
+
+        /* Pop-ups: blurred backdrop, rounded sheet */
+        .modal-overlay { background: rgba(15, 23, 42, 0.45); -webkit-backdrop-filter: blur(4px); backdrop-filter: blur(4px); }
+        .modal-overlay.active .modal-box { animation: gfPop 0.2s ease-out; }
+        .modal-box { border-radius: 18px; box-shadow: var(--sh-3); }
+        .modal-close { width: 32px; height: 32px; border-radius: 50%; background: var(--c-soft); color: var(--c-mut); padding: 0; display: inline-flex; align-items: center; justify-content: center; font-size: 15px; }
+        .modal-close:hover { background: var(--c-line); color: var(--c-ink); }
+        @keyframes gfPop { from { opacity: 0; transform: translateY(8px) scale(0.98); } to { opacity: 1; transform: none; } }
+
+        /* Floating + button */
+        .fab { background: var(--c-pri); border-radius: 18px; box-shadow: 0 10px 24px rgba(37, 99, 235, 0.4); transition: background 0.15s, transform 0.15s; }
+        .fab:hover { background: var(--c-pri-d); transform: translateY(-2px); }
+
+        /* Login */
+        .login-box { border-radius: 20px; box-shadow: var(--sh-3); }
+        .login-box .brand-logo { border-radius: 10px; }
+
+        /* Misc */
+        .app-version { color: #94a3b8; }
+        .empty-state { color: #94a3b8; }
+        .unread-badge { box-shadow: 0 0 0 2px var(--c-ink); }
+        * { scrollbar-width: thin; scrollbar-color: #cbd5e1 transparent; }
+        ::-webkit-scrollbar { width: 8px; height: 8px; }
+        ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 8px; border: 2px solid transparent; background-clip: padding-box; }
+        ::-webkit-scrollbar-track { background: transparent; }
+
+        /* Phones: pop-ups rise from the bottom like an iOS sheet */
+        @media (max-width: 600px) {
+            #appContainer { border-radius: 0; }
+            .modal-overlay { align-items: flex-end; padding: 0; }
+            .modal-box { border-radius: 20px 20px 0 0; max-width: 100%; max-height: calc(100dvh - 12px); padding-bottom: calc(20px + env(safe-area-inset-bottom)); }
+            .modal-overlay.active .modal-box { animation: gfSheet 0.24s ease-out; }
+            @keyframes gfSheet { from { transform: translateY(40px); opacity: 0.6; } to { transform: none; opacity: 1; } }
+        }
+
+        /* ---- v-0.93: dark navigation shell (header + side menu), light floating canvas ---- */
+        .side-menu { background: var(--c-ink); border-right: none; }
+        .side-brand { color: white; border-bottom-color: rgba(255, 255, 255, 0.08); }
+        .side-item { color: #cbd5e1; }
+        .side-item i { color: #94a3b8; }
+        .side-item:hover { background: rgba(255, 255, 255, 0.06); color: white; }
+        .side-top.has-active { color: white; }
+        .side-top.has-active > i:first-child { color: #dbeafe; }
+        .side-item.active {
+            background: var(--c-pri);
+            color: white;
+            box-shadow: 0 2px 10px rgba(37, 99, 235, 0.45);
+        }
+        .side-item.active i { color: white; }
+        .side-sub { border-left-color: rgba(255, 255, 255, 0.1); }
+
+        @media (min-width: 1100px) {
+            #appContainer { background: var(--c-ink); isolation: isolate; }
+            #appContainer > .user-bar { height: 60px; flex-wrap: nowrap; border-bottom: none; }
+            #appContainer::before {
+                content: "";
+                position: absolute;
+                top: 60px; left: 236px; right: 0; bottom: 0;
+                background: var(--c-bg);
+                border-top-left-radius: 22px;
+                z-index: -1;
+            }
+            #appContainer > .app-version { margin-left: 236px; }
+        }
+
+        /* Home: right-hand sections become cards */
+        @media (min-width: 900px) {
+            #appContainer > #myrota.content.active { row-gap: 14px; }
+            #myrota > .home-shifts, #myrota > .home-week, #myrota > .home-msgs {
+                background: white;
+                border: 1px solid var(--c-line);
+                border-radius: 16px;
+                box-shadow: var(--sh-1);
+                padding: 12px 14px;
+            }
+        }
+        #myrota .home-col > .section-title > i:first-child,
+        #myrota .home-col .section-title i { color: var(--c-pri); }
     </style>
 </head>
 <body>
@@ -5649,7 +5880,7 @@
             <div id="auditLogList" data-fill></div>
         </div>
 
-        <div class="app-version">GEDK v-0.92</div>
+        <div class="app-version">GEDK v-0.93</div>
     </div>
 
 
