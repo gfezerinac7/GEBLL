@@ -5996,7 +5996,7 @@
             <div id="auditLogList" data-fill></div>
         </div>
 
-        <div class="app-version">GEDK v-0.95</div>
+        <div class="app-version">GEDK v-0.96</div>
     </div>
 
 
@@ -11538,18 +11538,29 @@
             if (relevantRescheduleRequests.length > 0) {
                 swapHtml += relevantRescheduleRequests.map(req => {
                     const requester = assigneeMap[req.memberId];
-                    const canAct = canApproveReschedule(req);
+                    const canAct = req.status === 'pending' && canApproveReschedule(req);
+                    // v-0.96: own day off change registered verbally — the employee confirms it.
+                    const isRequesterStep = req.status === 'pending_requester';
+                    const iConfirm = isRequesterStep && currentMember && req.memberId === currentMember.id;
+                    const requesterStepHtml = iConfirm ? `
+                            <p style="font-size:12px; color:#475569; margin:0 0 6px;">${escapeHtml(req.registeredByName || 'Management')} registered this day off change you asked for. Is it as you requested?</p>
+                            <div class="card-actions">
+                                <button class="btn btn-success" onclick="respondOwnDayOffAsRequester('${req.id}', true)"><i class="fas fa-check"></i> Confirm</button>
+                                <button class="btn btn-danger" onclick="respondOwnDayOffAsRequester('${req.id}', false)"><i class="fas fa-times"></i> Not as I asked</button>
+                            </div>` : `<p style="font-size:12px; color:#999;">Registered by ${escapeHtml(req.registeredByName || 'management')} — waiting for ${requester ? escapeHtml(requester.name) : 'the employee'} to confirm.</p>
+                            ${canManageRequests() ? `<div class="card-actions"><button class="btn btn-secondary" onclick="cancelRegisteredOwnDayOff('${req.id}')"><i class="fas fa-trash"></i> Cancel</button></div>` : ''}`;
 
                     return `
                         <div class="inbox-item unread">
                             <div class="inbox-item-header">
-                                <strong style="font-size:14px;">${requester ? requester.name : 'Someone'} wants to move a shift</strong>
+                                <strong style="font-size:14px;">${requester ? requester.name : 'Someone'} ${isRequesterStep ? 'changes a day off' : 'wants to move a shift'}</strong>
+                                ${isRequesterStep ? '<span class="vr-status pending">Awaiting confirmation</span>' : ''}
                             </div>
                             <p style="font-size:13px; color:#666; margin-bottom:8px;">
-                                From ${req.originalDateKey} to ${req.newDateKey}
+                                ${isRequesterStep ? `Rests on ${req.originalDateKey} • Works on ${req.newDateKey}` : `From ${req.originalDateKey} to ${req.newDateKey}`}
                                 ${req.message ? `<br>"${req.message}"` : ''}
                             </p>
-                            ${canAct ? `
+                            ${isRequesterStep ? requesterStepHtml : canAct ? `
                                 <div class="card-actions">
                                     <button class="btn btn-success" onclick="respondRescheduleRequest('${req.id}', true)"><i class="fas fa-check"></i> Approve</button>
                                     <button class="btn btn-danger" onclick="respondRescheduleRequest('${req.id}', false)"><i class="fas fa-times"></i> Decline</button>
@@ -11576,7 +11587,7 @@
             const relevantDayOffRequests = state.dayOffSwapRequests.filter(r =>
                 (r.status === 'pending' || r.status === 'pending_requester') && meId && (r.requesterId === meId || r.targetMemberId === meId));
             const relevantRescheduleRequests = state.rescheduleRequests.filter(r =>
-                r.status === 'pending' && meId && r.memberId === meId);
+                (r.status === 'pending' || r.status === 'pending_requester') && meId && r.memberId === meId);
 
             let swapHtml = buildPendingSwapCards(relevantRequests, relevantDayOffRequests, relevantRescheduleRequests);
             if (!swapHtml) swapHtml = `<div class="empty-state"><i class="fas fa-right-left"></i><p>No pending swaps.</p></div>`;
@@ -11699,6 +11710,8 @@
         }
 
         let rsType = 'shift';
+        let rsTeamOptions = '';
+        const RS_SELF = '__self__';
 
         // v-0.95: shift swap (exchange whole days) or day off swap (cover a colleague's
         // working day, give a working day back later — swap-back is applied automatically).
@@ -11706,9 +11719,11 @@
             rsType = type === 'dayoff' ? 'dayoff' : 'shift';
             document.querySelectorAll('#registerSwapModalOverlay [data-rs-type]').forEach(b => b.classList.toggle('active', b.dataset.rsType === rsType));
             const off = rsType === 'dayoff';
-            document.getElementById('rsRequesterDateLabel').textContent = off ? 'Day they cover' : 'Their day';
-            document.getElementById('rsTargetLabel').textContent = off ? 'Colleague who rests' : 'Swaps with';
-            document.getElementById('rsTargetDateLabel').textContent = off ? 'Day they give back' : "Colleague's day";
+            // v-0.96: a day off swap can also be with the employee's own days off (no colleague).
+            const tSel = document.getElementById('rsTarget');
+            const keep = tSel.value;
+            tSel.innerHTML = '<option value="">Select…</option>' + (off ? `<option value="${RS_SELF}">Nobody — own days off</option>` : '') + rsTeamOptions;
+            tSel.value = (keep === RS_SELF && !off) ? '' : keep;
             document.getElementById('rsError').classList.remove('active');
             updateRegisterSwapPreview();
         }
@@ -11717,6 +11732,7 @@
             const team = [...state.team].sort((a, b) => (a.name || '').localeCompare(b.name || ''));
             const opts = team.map(m => `<option value="${m.id}">${escapeHtml(m.name || '')}</option>`).join('');
             document.getElementById('rsRequester').innerHTML = '<option value="">Select…</option>' + opts;
+            rsTeamOptions = opts;
             document.getElementById('rsTarget').innerHTML = '<option value="">Select…</option>' + opts;
             const vmSel = document.getElementById('vmMember');
             if (vmSel && vmSel.value) document.getElementById('rsRequester').value = vmSel.value;
@@ -11748,8 +11764,18 @@
             const rd = document.getElementById('rsRequesterDate').value;
             const td = document.getElementById('rsTargetDate').value;
             const el = document.getElementById('rsPreview');
+            const self = rsType === 'dayoff' && t === RS_SELF;
+            document.getElementById('rsRequesterDateLabel').textContent = self ? 'Day off they will work' : rsType === 'dayoff' ? 'Day they cover' : 'Their day';
+            document.getElementById('rsTargetLabel').textContent = self ? 'With' : rsType === 'dayoff' ? 'Colleague who rests' : 'Swaps with';
+            document.getElementById('rsTargetDateLabel').textContent = self ? 'Day they rest instead' : rsType === 'dayoff' ? 'Day they give back' : "Colleague's day";
             const rn = assigneeMap[r] ? assigneeMap[r].name : '';
             const tn = assigneeMap[t] ? assigneeMap[t].name : '';
+            if (self && r && rd && td) {
+                el.innerHTML = `<div><strong>${td}</strong> — ${escapeHtml(rn)} rests (their shifts: ${escapeHtml(rsShiftsText(r, td))}).</div>` +
+                    `<div><strong>${rd}</strong> — those shifts move here (now: ${escapeHtml(rsShiftsText(r, rd))}).</div>` +
+                    '<div class="ac-note">Same times and locations, only the date changes. Applied when the employee confirms.</div>';
+                return;
+            }
             if (!r || !t || !rd || !td) { el.innerHTML = '<span class="ac-note">Choose both employees and both days to see the shifts that will be exchanged.</span>'; return; }
             if (rsType === 'dayoff') {
                 el.innerHTML = `<div><strong>${rd}</strong> — ${escapeHtml(rn)} works ${escapeHtml(tn)}'s shifts (${escapeHtml(rsShiftsText(t, rd))}); ${escapeHtml(tn)} rests.</div>` +
@@ -11770,6 +11796,7 @@
             const rd = document.getElementById('rsRequesterDate').value;
             const td = document.getElementById('rsTargetDate').value;
             const note = document.getElementById('rsNote').value.trim();
+            if (rsType === 'dayoff' && targetId === RS_SELF) return saveRegisteredOwnDayOff(requesterId, rd, td, note, fail);
             if (!requesterId || !targetId || !rd || !td) return fail('Fill in both employees and both days.');
             if (requesterId === targetId) return fail('Choose two different employees.');
             const requester = state.team.find(m => m.id === requesterId);
@@ -11804,6 +11831,66 @@
             logAction('Verbal swap registered', `${requester.name} ↔ ${target.name}: ${rd} ↔ ${td} — by ${byName}`);
             closeRegisterSwapModal();
             renderVacationMgmt();
+        }
+
+        // v-0.96: day off change with the employee's own days off: their shifts on the day
+        // they rest move to their day off (same times and locations). Stored as a shift reschedule.
+        async function saveRegisteredOwnDayOff(memberId, workKey, restKey, note, fail) {
+            if (!memberId || !workKey || !restKey) return fail('Fill in the employee and both days.');
+            if (workKey === restKey) return fail('Choose two different days.');
+            const member = state.team.find(m => m.id === memberId);
+            if (!member) return fail('Employee not found.');
+            if (!canRegisterSwapFor(member, member)) return fail('Only an Admin can register this for a Lead or yourself.');
+            const moving = state.assignments.filter(a => a.memberId === memberId && a.dateKey === restKey && a.published);
+            if (moving.length === 0) return fail(`${member.name} has no published shift on ${restKey}.`);
+            if (state.assignments.some(a => a.memberId === memberId && a.dateKey === workKey)) return fail(`${member.name} already has a shift on ${workKey}.`);
+            const byName = currentMember ? currentMember.name : 'Admin';
+            await fns.addDoc(fns.collection(db, 'rescheduleRequests'), {
+                memberId,
+                assignmentId: moving[0].id,
+                assignmentIds: moving.map(a => a.id),
+                originalDateKey: restKey,
+                newDateKey: workKey,
+                message: note,
+                status: 'pending_requester',
+                needsAdminOnly: member.role === 'Lead',
+                verbal: true,
+                registeredById: currentMember ? currentMember.id : null,
+                registeredByName: byName,
+                createdAt: new Date().toISOString()
+            });
+            await createNotification(memberId, `${byName} registered the day off change you asked for: you work on ${workKey} and rest on ${restKey}. Open My Swaps to confirm it is as you requested.`);
+            logAction('Verbal day off change registered', `${member.name}: works ${workKey}, rests ${restKey} — by ${byName}`);
+            closeRegisterSwapModal();
+            renderVacationMgmt();
+        }
+
+        async function respondOwnDayOffAsRequester(requestId, ok) {
+            const req = state.rescheduleRequests.find(r => r.id === requestId);
+            if (!req || !currentMember || req.memberId !== currentMember.id || req.status !== 'pending_requester') return;
+            if (!ok) {
+                await fns.updateDoc(fns.doc(db, 'rescheduleRequests', requestId), { status: 'declined', declinedReason: 'Not as requested' });
+                if (req.registeredById) await createNotification(req.registeredById, `${currentMember.name} said the day off change you registered (${req.originalDateKey} → ${req.newDateKey}) is not as they asked. Nothing was changed.`);
+                logAction('Verbal day off change rejected by employee', `${currentMember.name}: ${req.originalDateKey} → ${req.newDateKey}`);
+                return;
+            }
+            const ids = (req.assignmentIds && req.assignmentIds.length) ? req.assignmentIds : [req.assignmentId];
+            for (const id of ids) {
+                if (state.assignments.some(a => a.id === id)) await fns.updateDoc(fns.doc(db, 'assignments', id), { dateKey: req.newDateKey });
+            }
+            const approvedBy = `${req.registeredByName || 'Management'} (verbal, confirmed by ${currentMember.name})`;
+            await fns.updateDoc(fns.doc(db, 'rescheduleRequests', requestId), { status: 'approved', approvedBy, approvedAt: new Date().toISOString(), requesterConfirmedAt: new Date().toISOString() });
+            if (req.registeredById) await createNotification(req.registeredById, `${currentMember.name} confirmed the day off change — they now work on ${req.newDateKey} and rest on ${req.originalDateKey}.`);
+            logAction('Verbal day off change confirmed', `${currentMember.name}: ${req.originalDateKey} → ${req.newDateKey} — ${approvedBy}`);
+        }
+
+        async function cancelRegisteredOwnDayOff(requestId) {
+            const req = state.rescheduleRequests.find(r => r.id === requestId);
+            if (!req || req.status !== 'pending_requester') return;
+            if (!confirm('Cancel this registered day off change? Nothing has been changed yet.')) return;
+            await fns.deleteDoc(fns.doc(db, 'rescheduleRequests', requestId));
+            await createNotification(req.memberId, `The day off change registered for you (${req.originalDateKey} → ${req.newDateKey}) was cancelled.`);
+            logAction('Verbal day off change cancelled', `${req.originalDateKey} → ${req.newDateKey}`);
         }
 
         async function saveRegisteredDayOffSwap(requester, target, takeKey, returnKey, note, fail) {
@@ -14349,9 +14436,10 @@
                 items.push({
                     id: r.id,
                     type: 'reschedule',
-                    typeLabel: 'Shift reschedule',
+                    typeLabel: r.verbal ? 'Day off change' : 'Shift reschedule',
                     who: m ? m.name : r.memberId,
-                    detail: `${r.originalDateKey} → ${r.newDateKey}`,
+                    detail: r.verbal ? `Rests ${r.originalDateKey} • Works ${r.newDateKey}` : `${r.originalDateKey} → ${r.newDateKey}`,
+                    approvedBy: r.approvedBy || '',
                     approvedAt: r.createdAt
                 });
             });
@@ -14530,7 +14618,7 @@
             const pendingHtml = buildPendingSwapCards(
                 state.swapRequests.filter(r => (r.status === 'pending_recipient' || r.status === 'pending_approval' || r.status === 'pending_requester') && involves(r)),
                 state.dayOffSwapRequests.filter(r => (r.status === 'pending' || r.status === 'pending_requester') && involves(r)),
-                state.rescheduleRequests.filter(r => r.status === 'pending' && involves(r)));
+                state.rescheduleRequests.filter(r => (r.status === 'pending' || r.status === 'pending_requester') && involves(r)));
             const hist = getSwapHistoryItems(true)
                 .filter(i => (!memberId || i.members.includes(memberId)) && inYear(i.dateKey || i.approvedAt));
             swapEl.innerHTML =
@@ -14621,9 +14709,12 @@
                 const req = state.rescheduleRequests.find(r => r.id === id);
                 if (!req) return;
 
-                const stillExists = state.assignments.some(a => a.id === req.assignmentId);
-                if (stillExists) {
-                    await fns.updateDoc(fns.doc(db, 'assignments', req.assignmentId), { dateKey: req.originalDateKey });
+                // v-0.96: a day off change can move several shifts of the same day.
+                const revertIds = (req.assignmentIds && req.assignmentIds.length) ? req.assignmentIds : [req.assignmentId];
+                for (const aid of revertIds) {
+                    if (state.assignments.some(a => a.id === aid)) {
+                        await fns.updateDoc(fns.doc(db, 'assignments', aid), { dateKey: req.originalDateKey });
+                    }
                 }
                 await fns.deleteDoc(fns.doc(db, 'rescheduleRequests', id));
 
