@@ -5996,7 +5996,7 @@
             <div id="auditLogList" data-fill></div>
         </div>
 
-        <div class="app-version">GEDK v-0.96</div>
+        <div class="app-version">GEDK v-0.97</div>
     </div>
 
 
@@ -9028,8 +9028,22 @@
 
         // ===== ROTATIONS (Fase D) =====
 
+        // v-0.97: an approved day off change (registered verbally, confirmed by the employee)
+        // swaps a rotation day off and a rotation working day for that member.
+        function getRotationOverride(memberId, dateKey) {
+            const list = state.rescheduleRequests || [];
+            for (const r of list) {
+                if (r.status !== 'approved' || !r.verbal || r.memberId !== memberId) continue;
+                if (r.newDateKey === dateKey) return true;
+                if (r.originalDateKey === dateKey) return false;
+            }
+            return null;
+        }
+
         function isWorkingDayForMember(member, date) {
             if (!member) return null;
+            const override = getRotationOverride(member.id, toDateKey(date));
+            if (override !== null) return override;
 
             if (!member.rotation || member.rotation === 'none') {
                 const day = date.getDay();
@@ -11771,9 +11785,12 @@
             const rn = assigneeMap[r] ? assigneeMap[r].name : '';
             const tn = assigneeMap[t] ? assigneeMap[t].name : '';
             if (self && r && rd && td) {
-                el.innerHTML = `<div><strong>${td}</strong> — ${escapeHtml(rn)} rests (their shifts: ${escapeHtml(rsShiftsText(r, td))}).</div>` +
-                    `<div><strong>${rd}</strong> — those shifts move here (now: ${escapeHtml(rsShiftsText(r, rd))}).</div>` +
-                    '<div class="ac-note">Same times and locations, only the date changes. Applied when the employee confirms.</div>';
+                const mem = state.team.find(m => m.id === r);
+                const rot = dk => { const w = isWorkingDayForMember(mem, dateKeyToDate(dk)); return w === null ? 'no rotation' : w ? 'working day in rotation' : 'day off in rotation'; };
+                const restShifts = rsShiftsText(r, td);
+                el.innerHTML = `<div><strong>${td}</strong> (${rot(td)}) — ${escapeHtml(rn)} rests${restShifts !== 'day off' ? ` (their shifts ${escapeHtml(restShifts)} move to ${rd})` : ''}.</div>` +
+                    `<div><strong>${rd}</strong> (${rot(rd)}) — ${escapeHtml(rn)} works.</div>` +
+                    '<div class="ac-note">One day must be a day off and the other a working day in the rotation. Shifts are not needed. Applied when the employee confirms.</div>';
                 return;
             }
             if (!r || !t || !rd || !td) { el.innerHTML = '<span class="ac-note">Choose both employees and both days to see the shifts that will be exchanged.</span>'; return; }
@@ -11841,14 +11858,21 @@
             const member = state.team.find(m => m.id === memberId);
             if (!member) return fail('Employee not found.');
             if (!canRegisterSwapFor(member, member)) return fail('Only an Admin can register this for a Lead or yourself.');
-            const moving = state.assignments.filter(a => a.memberId === memberId && a.dateKey === restKey && a.published);
-            if (moving.length === 0) return fail(`${member.name} has no published shift on ${restKey}.`);
+            // v-0.97: works with or without shifts; what matters is the rotation — one day
+            // must be a rotation day off and the other a rotation working day.
+            const wWork = isWorkingDayForMember(member, dateKeyToDate(workKey));
+            const wRest = isWorkingDayForMember(member, dateKeyToDate(restKey));
+            if (wWork === null || wRest === null) return fail(`${member.name} has no fixed rotation (e.g. hourly), so their days off can't be changed this way.`);
+            if (wWork === wRest) return fail(`Both days are ${wWork ? 'working days' : 'days off'} in ${member.name}'s rotation. One must be a day off and the other a working day.`);
+            if (wWork === true) return fail(`${workKey} is already a working day and ${restKey} a day off in the rotation — swap the two dates.`);
             if (state.assignments.some(a => a.memberId === memberId && a.dateKey === workKey)) return fail(`${member.name} already has a shift on ${workKey}.`);
+            const moving = state.assignments.filter(a => a.memberId === memberId && a.dateKey === restKey);
             const byName = currentMember ? currentMember.name : 'Admin';
             await fns.addDoc(fns.collection(db, 'rescheduleRequests'), {
                 memberId,
-                assignmentId: moving[0].id,
+                assignmentId: moving[0] ? moving[0].id : null,
                 assignmentIds: moving.map(a => a.id),
+                dayOffChange: true,
                 originalDateKey: restKey,
                 newDateKey: workKey,
                 message: note,
@@ -11874,12 +11898,13 @@
                 logAction('Verbal day off change rejected by employee', `${currentMember.name}: ${req.originalDateKey} → ${req.newDateKey}`);
                 return;
             }
-            const ids = (req.assignmentIds && req.assignmentIds.length) ? req.assignmentIds : [req.assignmentId];
+            // Shifts on the rest day (if any, as they are now) move to the new working day.
+            const ids = state.assignments.filter(a => a.memberId === req.memberId && a.dateKey === req.originalDateKey).map(a => a.id);
             for (const id of ids) {
-                if (state.assignments.some(a => a.id === id)) await fns.updateDoc(fns.doc(db, 'assignments', id), { dateKey: req.newDateKey });
+                await fns.updateDoc(fns.doc(db, 'assignments', id), { dateKey: req.newDateKey });
             }
             const approvedBy = `${req.registeredByName || 'Management'} (verbal, confirmed by ${currentMember.name})`;
-            await fns.updateDoc(fns.doc(db, 'rescheduleRequests', requestId), { status: 'approved', approvedBy, approvedAt: new Date().toISOString(), requesterConfirmedAt: new Date().toISOString() });
+            await fns.updateDoc(fns.doc(db, 'rescheduleRequests', requestId), { status: 'approved', assignmentIds: ids, assignmentId: ids[0] || null, approvedBy, approvedAt: new Date().toISOString(), requesterConfirmedAt: new Date().toISOString() });
             if (req.registeredById) await createNotification(req.registeredById, `${currentMember.name} confirmed the day off change — they now work on ${req.newDateKey} and rest on ${req.originalDateKey}.`);
             logAction('Verbal day off change confirmed', `${currentMember.name}: ${req.originalDateKey} → ${req.newDateKey} — ${approvedBy}`);
         }
@@ -14710,7 +14735,7 @@
                 if (!req) return;
 
                 // v-0.96: a day off change can move several shifts of the same day.
-                const revertIds = (req.assignmentIds && req.assignmentIds.length) ? req.assignmentIds : [req.assignmentId];
+                const revertIds = (req.assignmentIds && req.assignmentIds.length) ? req.assignmentIds : (req.assignmentId ? [req.assignmentId] : []);
                 for (const aid of revertIds) {
                     if (state.assignments.some(a => a.id === aid)) {
                         await fns.updateDoc(fns.doc(db, 'assignments', aid), { dateKey: req.originalDateKey });
