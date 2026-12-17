@@ -3763,6 +3763,25 @@
             #bonusSaveAllBtn i, #bonusCopyBtn i, #vmRegisterSwapBtn i { font-size: 15px; }
         }
 
+        /* v-0.98: compact columns in Edit Rotas and Rotas */
+        #scheduleGrid .sg-cell { padding: 4px; min-height: 0; }
+        /* Cell content must not widen the columns (the grid is sized to its content). */
+        #scheduleGrid .sg-cell:not(.sg-loc-label), .rotas-day-col { contain: inline-size; min-width: 0; }
+        #scheduleGrid .sg-header { padding: 6px 3px; font-size: 11px; }
+        #scheduleGrid .sg-loc-label { padding: 4px 6px; font-size: 11px; line-height: 1.2; }
+        #scheduleGrid .sg-shift-item { padding: 3px 5px; margin-bottom: 3px; font-size: 10.5px; line-height: 1.25; }
+        #scheduleGrid .sg-shift-time { white-space: nowrap; }
+        #scheduleGrid .sg-shift-assignee, #scheduleGrid .sg-shift-counter { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        #scheduleGrid .sg-add-btn { padding: 1px 0; font-size: 11px; margin-top: 0; }
+        #scheduleGrid .sg-off-cell { gap: 3px; min-height: 30px; }
+        #scheduleGrid .sg-off-chip { font-size: 10.5px; padding: 2px 6px; max-width: 100%; overflow: hidden; text-overflow: ellipsis; display: inline-block; }
+        .rotas-grid { grid-template-columns: repeat(7, minmax(108px, 1fr)); }
+        .rotas-day-header { padding: 7px 4px; font-size: 11px; }
+        .rotas-loc-block { padding: 5px; }
+        .rotas-loc-name { font-size: 10px; margin-bottom: 4px; }
+        .rotas-shift-card { padding: 4px 6px; margin-bottom: 4px; font-size: 11px; line-height: 1.25; }
+        .rotas-shift-card > div { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
         /* Today's results card */
         .td-card { border-left: 3px solid #16a34a; }
         .rs-head i.td-dot { background: #16a34a; margin-right: 2px; }
@@ -5996,7 +6015,7 @@
             <div id="auditLogList" data-fill></div>
         </div>
 
-        <div class="app-version">GEDK v-0.97</div>
+        <div class="app-version">GEDK v-0.98</div>
     </div>
 
 
@@ -9299,7 +9318,8 @@
 
             const isMonthly = scheduleView === 'monthly';
             grid.style.display = 'grid';
-            grid.style.gridTemplateColumns = `140px repeat(${dates.length}, minmax(${isMonthly ? '130px' : '150px'}, 1fr))`;
+            // v-0.98: compact columns
+            grid.style.gridTemplateColumns = `92px repeat(${dates.length}, minmax(${isMonthly ? '76px' : '100px'}, 1fr))`;
 
             const shiftById = {};
             state.shifts.forEach(s => { shiftById[s.id] = s; });
