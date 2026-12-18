@@ -4992,6 +4992,28 @@
                     </div>
                 </div>
 
+                <div data-stab="Results" class="form-section">
+                    <div class="section-title">
+                        <i class="fas fa-coins"></i>
+                        Daily results by currency
+                    </div>
+                    <p style="font-size:12px; color:#999; margin-bottom:12px;">
+                        Each day of the report period above, one row per currency: transactions, turnover, average,
+                        revenue and the revenue there would have been with no discounts. Starts with the month summary.
+                        Revenue columns are shown to Admins only.
+                    </p>
+                    <div style="display:flex; gap:8px; flex-wrap:wrap;">
+                        <button class="btn" onclick="generateCurrencyDailyReport('pdf')">
+                            <i class="fas fa-file-pdf"></i>
+                            PDF
+                        </button>
+                        <button class="btn btn-success" onclick="generateCurrencyDailyReport('xlsx')">
+                            <i class="fas fa-file-excel"></i>
+                            Excel
+                        </button>
+                    </div>
+                </div>
+
                 <div data-stab="Staff costs" class="form-section">
                     <div class="section-title">
                         <i class="fas fa-clock"></i>
@@ -6015,7 +6037,7 @@
             <div id="auditLogList" data-fill></div>
         </div>
 
-        <div class="app-version">GEDK v-0.99</div>
+        <div class="app-version">GEDK v-1.00</div>
     </div>
 
 
@@ -17917,6 +17939,101 @@
 
         function generateDailyTargetsReport(format) {
             renderReport(buildDailyTargetsReport(getReportPeriodKey()), format);
+        }
+
+        // ----- Daily results by currency (v-1.00) -----
+
+        // The currency a line is counted under: the non-reference side of the exchange,
+        // the same side calcLineRevenue takes the margin from.
+        function getLineForeignIso(line) {
+            const base = getBaseCurrency();
+            if (line.receivedCcy === base) return line.deliveredCcy || '';
+            if (line.deliveredCcy === base) return line.receivedCcy || '';
+            return line.receivedCcy || '';
+        }
+
+        // Revenue of the line as if no discount code had been applied.
+        function calcLineRevenueNoDiscount(line) {
+            return calcLineRevenue(Object.assign({}, line, { discount: 0 }));
+        }
+
+        function buildCurrencyDailyReport(periodKey) {
+            const lines = state.resultLines.filter(l => l.dateKey && l.dateKey.slice(0, 7) === periodKey);
+            if (lines.length === 0) return { error: 'No results recorded in that period.' };
+
+            const showRevenue = canSeeRevenue();
+            const head = ['Currency', 'Txns', 'Turnover', 'Average'];
+            if (showRevenue) head.push('Revenue', 'Revenue without discount');
+
+            const summarize = (subset) => {
+                const byIso = {};
+                subset.forEach(l => {
+                    const iso = getLineForeignIso(l) || '—';
+                    const g = byIso[iso] || (byIso[iso] = { tx: 0, turnover: 0, revenue: 0, full: 0 });
+                    g.tx += 1;
+                    g.turnover += calcLineTurnover(l);
+                    if (showRevenue) {
+                        g.revenue += calcLineRevenue(l);
+                        g.full += calcLineRevenueNoDiscount(l);
+                    }
+                });
+                return byIso;
+            };
+            const rowOf = (label, g) => {
+                const row = [label, numCell(g.tx, 0), numCell(g.turnover, 2), numCell(g.tx > 0 ? g.turnover / g.tx : 0, 2)];
+                if (showRevenue) row.push(numCell(g.revenue, 2), numCell(g.full, 2));
+                return row;
+            };
+            const sectionOf = (heading, subset, headColor) => {
+                const byIso = summarize(subset);
+                const total = { tx: 0, turnover: 0, revenue: 0, full: 0 };
+                // Busiest currencies first.
+                const isos = Object.keys(byIso).sort((a, b) => byIso[b].tx - byIso[a].tx || a.localeCompare(b));
+                const rows = isos.map(iso => {
+                    const g = byIso[iso];
+                    total.tx += g.tx; total.turnover += g.turnover; total.revenue += g.revenue; total.full += g.full;
+                    return rowOf(iso, g);
+                });
+                return {
+                    heading,
+                    head,
+                    rows,
+                    foot: rowOf('Total', total),
+                    theme: 'grid',
+                    headColor,
+                    fontSize: 8,
+                    columnStyles: { 0: { fontStyle: 'bold' } }
+                };
+            };
+
+            const sections = [sectionOf('Month summary', lines, REPORT_COLORS.green)];
+            const dateKeys = [...new Set(lines.map(l => l.dateKey))].sort();
+            dateKeys.forEach(dateKey => {
+                const label = dateKeyToDate(dateKey).toLocaleDateString('en-US', { weekday: 'short', day: '2-digit', month: 'short', year: 'numeric' });
+                sections.push(sectionOf(label, lines.filter(l => l.dateKey === dateKey), REPORT_COLORS.blue));
+            });
+
+            const base = getBaseCurrency();
+            const notes = [
+                `Each transaction is counted under its foreign currency (the side that is not ${base || 'the reference currency'}). Turnover and revenue are in ${base || 'the reference currency'}.`
+            ];
+            if (showRevenue) notes.push('Revenue without discount = the same transactions with no discount code applied (full margin and full service fee).');
+
+            return {
+                title: 'Daily results by currency',
+                periodLabel: getReportPeriodLabel() + ' — Daily results by currency',
+                orientation: 'portrait',
+                margin: 12,
+                notes,
+                sections,
+                sheetName: 'By currency',
+                fileBase: `GEDK_currency_daily_${periodKey}`,
+                logLabel: `Daily results by currency, ${periodKey}`
+            };
+        }
+
+        function generateCurrencyDailyReport(format) {
+            renderReport(buildCurrencyDailyReport(getReportPeriodKey()), format);
         }
 
 
