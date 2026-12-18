@@ -6015,7 +6015,7 @@
             <div id="auditLogList" data-fill></div>
         </div>
 
-        <div class="app-version">GEDK v-0.98</div>
+        <div class="app-version">GEDK v-0.99</div>
     </div>
 
 
@@ -9386,7 +9386,9 @@
         }
 
         // v-0.94: at the bottom of Edit Rotas, who is off and who is on holidays each day.
-        // "Off" = no shift that day in any workplace and not on holidays/leave.
+        // v-0.99: "Off" = a day off per the member's rotation (approved day off changes included),
+        // with no shift that day in any workplace and not on holidays/leave. Members without a
+        // rotation (hourly) are never listed as off.
         function renderScheduleOffRows(dates) {
             const allAssign = raw.assignments || state.assignments;
             const team = [...state.team].sort((a, b) => (a.name || '').localeCompare(b.name || ''));
@@ -9400,7 +9402,7 @@
                     const leave = getLongTermLeaveForDate(m.id, dateKey);
                     if (leave) { hol.push({ m, tag: LEAVE_TYPE_LABELS[leave.type] || 'Leave' }); return; }
                     if (isOnApprovedVacation(m.id, dateKey)) { hol.push({ m, tag: '' }); return; }
-                    if (!working.has(m.id)) off.push(m);
+                    if (!working.has(m.id) && isWorkingDayForMember(m, d) === false) off.push(m);
                 });
                 offRow += `<div class="sg-cell sg-off-cell">${off.length ? off.map(m => `<span class="sg-off-chip">${escapeHtml(m.name || '')}</span>`).join('') : '<span class="sg-off-none">—</span>'}</div>`;
                 holRow += `<div class="sg-cell sg-off-cell">${hol.length ? hol.map(x => `<span class="sg-off-chip hol" ${x.tag ? `title="${escapeHtml(x.tag)}"` : ''}>${escapeHtml(x.m.name || '')}${x.tag ? ' <i class="fas fa-notes-medical"></i>' : ''}</span>`).join('') : '<span class="sg-off-none">—</span>'}</div>`;
